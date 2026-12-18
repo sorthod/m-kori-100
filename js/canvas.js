@@ -315,7 +315,7 @@ export function renderCanvas() {
     });
   }
 
-  // 6. Phase 3 관리모드 고스팅 비교 오버레이 (정답: 반투명 마젠타 점선 / 선택 학생: 시안 실선)
+  // 6. Phase 3 관리모드 고스팅 비교 오버레이 (정답: 시안 점선 / 선택 학생: 블루 실선)
   if (state.isAdminMode && state.grading && state.grading.showGhost) {
     renderGradingGhostOverlay(view, state);
   }
@@ -440,14 +440,24 @@ function drawGhostSegments(segments, view, style) {
   if (!segments || segments.length === 0) return;
 
   ctx.save();
-  ctx.strokeStyle = style.stroke;
-  ctx.lineWidth = style.lineWidth;
-  ctx.setLineDash(style.dash || []);
 
   segments.forEach((seg) => {
     const sp1 = imageToScreen(seg.p1.x, seg.p1.y, view);
     const sp2 = imageToScreen(seg.p2.x, seg.p2.y, view);
 
+    // 밝은 치아 위 시인성 확보를 위한 어두운 외곽선 (Casing)
+    ctx.strokeStyle = 'rgba(0, 0, 0, 0.75)';
+    ctx.lineWidth = style.lineWidth + 2;
+    ctx.setLineDash(style.dash || []);
+    ctx.beginPath();
+    ctx.moveTo(sp1.x, sp1.y);
+    ctx.lineTo(sp2.x, sp2.y);
+    ctx.stroke();
+
+    // 본 고스트 선
+    ctx.strokeStyle = style.stroke;
+    ctx.lineWidth = style.lineWidth;
+    ctx.setLineDash(style.dash || []);
     ctx.beginPath();
     ctx.moveTo(sp1.x, sp1.y);
     ctx.lineTo(sp2.x, sp2.y);
@@ -465,14 +475,23 @@ function drawGhostSegments(segments, view, style) {
     if (seg.label) {
       const mx = (sp1.x + sp2.x) / 2;
       const my = (sp1.y + sp2.y) / 2 + style.labelOffsetY;
-      ctx.font = '600 10px ui-monospace, SFMono-Regular, Menlo, monospace';
+      ctx.font = '600 11px ui-monospace, SFMono-Regular, Menlo, monospace';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillStyle = 'rgba(18, 18, 18, 0.78)';
       const tw = ctx.measureText(seg.label).width;
-      ctx.fillRect(mx - tw / 2 - 3, my - 7, tw + 6, 14);
+      const boxW = tw + 10;
+      const boxH = 18;
+      const bx = mx - boxW / 2;
+      const by = my - boxH / 2;
+
+      ctx.fillStyle = 'rgba(15, 18, 22, 0.90)';
+      ctx.strokeStyle = style.stroke;
+      ctx.lineWidth = 1;
+      ctx.fillRect(bx, by, boxW, boxH);
+      ctx.strokeRect(bx + 0.5, by + 0.5, boxW - 1, boxH - 1);
+
       ctx.fillStyle = style.textFill;
-      ctx.fillText(seg.label, mx, my);
+      ctx.fillText(seg.label, mx, my + 0.5);
     }
     ctx.restore();
   });
@@ -505,28 +524,28 @@ function renderGradingGhostOverlay(view, state) {
     ctx.save();
     ctx.globalAlpha = ghostOpacity;
 
-    // 정답 계측선: 반투명 마젠타 점선
+    // 정답 계측선: 시안 점선 (x-kori-100 통일 규격)
     if (keyData) {
       const keySegs = collectDrawableSegmentsForView(keyData, view.id);
       drawGhostSegments(keySegs, view, {
-        stroke: 'rgba(236, 72, 153, 0.9)',
+        stroke: '#22D3EE',
         lineWidth: 2.2,
         dash: [6, 4],
-        pointFill: 'rgba(236, 72, 153, 0.95)',
-        textFill: '#F472B6',
+        pointFill: '#10B981',
+        textFill: '#67E8F9',
         labelOffsetY: -10
       });
     }
 
-    // 선택 학생 계측선: 시안 실선
+    // 선택 학생 계측선: 밝은 블루 실선 (x-kori-100 통일 규격)
     if (studentEntry && studentEntry.raw) {
       const stuSegs = collectDrawableSegmentsForView(studentEntry.raw, view.id);
       drawGhostSegments(stuSegs, view, {
-        stroke: '#38BDF8',
+        stroke: '#60A5FA',
         lineWidth: 1.8,
         dash: [],
-        pointFill: '#38BDF8',
-        textFill: '#7DD3FC',
+        pointFill: '#60A5FA',
+        textFill: '#93C5FD',
         labelOffsetY: 11
       });
     }
@@ -538,14 +557,14 @@ function renderGradingGhostOverlay(view, state) {
   const studentLabel = studentEntry
     ? `${studentEntry.studentNumber || '-'} ${studentEntry.studentName || ''}`.trim()
     : '학생 미선택';
-  const legendText = `고스트 비교 (${Math.round(ghostOpacity * 100)}%) | 정답(마젠타 점선) vs 학생: ${studentLabel} (시안 실선)`;
+  const legendText = `고스트 비교 (${Math.round(ghostOpacity * 100)}%) | 정답(시안 점선) vs 학생: ${studentLabel} (블루 실선)`;
   ctx.font = '600 11px -apple-system, BlinkMacSystemFont, sans-serif';
   const tw = ctx.measureText(legendText).width;
   const bx = Math.max(56, (cssWidth - (tw + 20)) / 2);
   const by = 12;
 
-  ctx.fillStyle = 'rgba(18, 18, 18, 0.86)';
-  ctx.strokeStyle = 'rgba(236, 72, 153, 0.65)';
+  ctx.fillStyle = 'rgba(15, 18, 22, 0.90)';
+  ctx.strokeStyle = 'rgba(34, 211, 238, 0.7)';
   ctx.lineWidth = 1;
   ctx.fillRect(bx, by, tw + 20, 24);
   ctx.strokeRect(bx + 0.5, by + 0.5, tw + 19, 23);
@@ -771,14 +790,26 @@ function renderSymmetryGuides(view, state) {
   ctx.rect(0, 0, cssWidth, stageH);
   ctx.clip();
 
-  // 1. 정중 수직 기준선 (파란색)
+  // 1. 정중 수직 기준선 (파란색 + 어두운 외곽선)
   const hasMidlinePoints = Boolean(sym.p1 && sym.p2);
-  ctx.strokeStyle = hasMidlinePoints ? '#3B82F6' : 'rgba(59, 130, 246, 0.55)';
-  ctx.lineWidth = hasMidlinePoints ? 1.75 : 1.25;
-  ctx.setLineDash(hasMidlinePoints ? [] : [6, 5]);
+  const midLineWidth = hasMidlinePoints ? 1.75 : 1.25;
+  const midDash = hasMidlinePoints ? [] : [6, 5];
+  const midXPos = Math.round(midScreenX) + 0.5;
+
+  ctx.strokeStyle = 'rgba(0, 0, 0, 0.55)';
+  ctx.lineWidth = midLineWidth + 2;
+  ctx.setLineDash(midDash);
   ctx.beginPath();
-  ctx.moveTo(Math.round(midScreenX) + 0.5, 0);
-  ctx.lineTo(Math.round(midScreenX) + 0.5, stageH);
+  ctx.moveTo(midXPos, 0);
+  ctx.lineTo(midXPos, stageH);
+  ctx.stroke();
+
+  ctx.strokeStyle = hasMidlinePoints ? '#3B82F6' : 'rgba(59, 130, 246, 0.55)';
+  ctx.lineWidth = midLineWidth;
+  ctx.setLineDash(midDash);
+  ctx.beginPath();
+  ctx.moveTo(midXPos, 0);
+  ctx.lineTo(midXPos, stageH);
   ctx.stroke();
   ctx.setLineDash([]);
 
@@ -802,16 +833,25 @@ function renderSymmetryGuides(view, state) {
     }
   }
 
-  // 2. 드래그 가능한 수평 비교 가이드선 (노란색)
+  // 2. 드래그 가능한 수평 비교 가이드선 (노란색 + 어두운 외곽선)
   const hGuideAlignedY = sym.hGuideY !== null ? sym.hGuideY : view.height / 2;
   const hGuideScreenY = alignedToScreen(midAlignedX, hGuideAlignedY, view).y;
+  const hYPos = Math.round(hGuideScreenY) + 0.5;
 
-  ctx.strokeStyle = '#FACC15';
-  ctx.lineWidth = 1.5;
+  ctx.strokeStyle = 'rgba(0, 0, 0, 0.75)';
+  ctx.lineWidth = 3.6;
   ctx.setLineDash([8, 4]);
   ctx.beginPath();
-  ctx.moveTo(0, Math.round(hGuideScreenY) + 0.5);
-  ctx.lineTo(cssWidth, Math.round(hGuideScreenY) + 0.5);
+  ctx.moveTo(0, hYPos);
+  ctx.lineTo(cssWidth, hYPos);
+  ctx.stroke();
+
+  ctx.strokeStyle = '#FDE047';
+  ctx.lineWidth = 1.6;
+  ctx.setLineDash([8, 4]);
+  ctx.beginPath();
+  ctx.moveTo(0, hYPos);
+  ctx.lineTo(cssWidth, hYPos);
   ctx.stroke();
   ctx.setLineDash([]);
 
@@ -822,13 +862,13 @@ function renderSymmetryGuides(view, state) {
     const tagX = 10;
     const tagY = Math.round(hGuideScreenY - tagH / 2);
 
-    ctx.fillStyle = '#1E1E1E';
-    ctx.strokeStyle = '#FACC15';
+    ctx.fillStyle = 'rgba(15, 18, 22, 0.92)';
+    ctx.strokeStyle = '#FDE047';
     ctx.lineWidth = 1;
     ctx.fillRect(tagX, tagY, tagW, tagH);
     ctx.strokeRect(tagX + 0.5, tagY + 0.5, tagW - 1, tagH - 1);
 
-    ctx.fillStyle = '#FACC15';
+    ctx.fillStyle = '#FDE047';
     ctx.font = '600 10px ui-monospace, SFMono-Regular, Menlo, monospace';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
@@ -877,13 +917,13 @@ function renderCalibrationOverlay(view, state) {
     const boxW = textW + 12;
     const boxH = 20;
 
-    ctx.fillStyle = 'rgba(18, 18, 18, 0.88)';
+    ctx.fillStyle = 'rgba(15, 18, 22, 0.90)';
     ctx.strokeStyle = '#38BDF8';
     ctx.lineWidth = 1;
     ctx.fillRect(midX - boxW / 2, midY - boxH / 2, boxW, boxH);
     ctx.strokeRect(midX - boxW / 2 + 0.5, midY - boxH / 2 + 0.5, boxW - 1, boxH - 1);
 
-    ctx.fillStyle = '#E4E4E4';
+    ctx.fillStyle = '#F8FAFC';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(label, midX, midY + 0.5);

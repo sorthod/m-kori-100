@@ -23,14 +23,26 @@
   --accent-hover: #2563EB;
   --accent-muted: #1D3557;
   --status-ok: #22C55E;
+  --status-warn: #F59E0B;
+  --status-danger: #EF4444;
+  --status-pending-bg: #262626;
+  --status-pending-text: #A0A0A0;
+  --status-pending-border: #383838;
+  --status-progress-bg: #1D3557;
+  --status-progress-text: #93C5FD;
+  --status-progress-border: #3B82F6;
   --status-ok-bg: #192B24;
   --status-ok-text: #6EE7B7;
   --status-ok-border: #1F5E45;
-  --status-warn: #F59E0B;
-  --status-danger: #EF4444;
+  --status-warn-bg: #332713;
+  --status-warn-text: #FCD34D;
+  --status-warn-border: #78350F;
+  --status-danger-bg: #331919;
+  --status-danger-text: #FCA5A5;
+  --status-danger-border: #7F1D1D;
   --radius-sm: 3px;
   --radius-md: 4px;
-  --font-sans: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", "Malgun Gothic", "Segoe UI", sans-serif;
+  --font-sans: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", "Malgun Gothic", "Segoe UI", Roboto, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
 
@@ -40,12 +52,18 @@
   box-sizing: border-box;
 }
 
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #383838 #121212;
+}
+
 html,
 body {
   margin: 0;
   padding: 0;
   width: 100%;
   height: 100%;
+  color-scheme: dark;
   background-color: var(--bg-base);
   color: var(--text-primary);
   font-family: var(--font-sans);
@@ -53,6 +71,18 @@ body {
   line-height: 1.4;
   overflow: hidden;
   -webkit-font-smoothing: antialiased;
+}
+
+input,
+select,
+textarea,
+button {
+  font-family: inherit;
+}
+
+select option {
+  background-color: var(--bg-surface);
+  color: var(--text-primary);
 }
 
 .hidden {
@@ -82,12 +112,16 @@ body {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  min-height: 48px;
+  height: 48px;
   padding: 6px 12px;
   background-color: var(--bg-panel);
   border-bottom: 1px solid var(--border-color);
   flex-shrink: 0;
   overflow-x: auto;
+}
+
+#app-header .btn {
+  height: 28px;
 }
 
 .header-left {
@@ -165,6 +199,10 @@ body {
 /* 세그먼트 토글 (성별 / 치열유형) */
 .segmented-control {
   display: inline-flex;
+  align-items: center;
+  height: 28px;
+  padding: 2px;
+  gap: 2px;
   background-color: var(--bg-base);
   border: 1px solid var(--border-color);
   border-radius: var(--radius-sm);
@@ -172,10 +210,13 @@ body {
 }
 
 .seg-btn {
-  height: 26px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 22px;
   padding: 0 9px;
-  border: none;
-  border-right: 1px solid var(--border-color);
+  border: 1px solid transparent;
+  border-radius: 2px;
   background-color: transparent;
   color: var(--text-secondary);
   font-family: inherit;
@@ -184,18 +225,15 @@ body {
   white-space: nowrap;
 }
 
-.seg-btn:last-child {
-  border-right: none;
-}
-
 .seg-btn:hover {
   color: var(--text-primary);
   background-color: var(--bg-surface);
 }
 
 .seg-btn.active {
-  background-color: var(--accent);
-  color: #FFFFFF;
+  background-color: var(--accent-muted);
+  border: 1px solid var(--accent);
+  color: var(--text-primary);
   font-weight: 600;
 }
 
@@ -203,6 +241,9 @@ body {
 .step-bar {
   display: inline-flex;
   align-items: center;
+  height: 30px;
+  padding: 2px;
+  gap: 2px;
   background-color: var(--bg-base);
   border: 1px solid var(--border-color);
   border-radius: var(--radius-sm);
@@ -214,10 +255,10 @@ body {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: 30px;
+  height: 24px;
   padding: 0 11px;
-  border: none;
-  border-right: 1px solid var(--border-color);
+  border: 1px solid transparent;
+  border-radius: 2px;
   background-color: transparent;
   color: var(--text-secondary);
   font-family: inherit;
@@ -226,18 +267,15 @@ body {
   white-space: nowrap;
 }
 
-.step-btn:last-child {
-  border-right: none;
-}
-
 .step-btn:hover {
   background-color: var(--bg-surface);
   color: var(--text-primary);
 }
 
 .step-btn.active {
-  background-color: var(--accent);
-  color: #FFFFFF;
+  background-color: var(--accent-muted);
+  border: 1px solid var(--accent);
+  color: var(--text-primary);
   font-weight: 600;
 }
 
@@ -257,9 +295,9 @@ body {
 }
 
 .step-btn.active .step-num {
-  background-color: #FFFFFF;
-  border-color: #FFFFFF;
-  color: var(--accent);
+  background-color: var(--accent);
+  border-color: var(--accent);
+  color: #FFFFFF;
 }
 
 .header-actions {
@@ -384,7 +422,7 @@ body {
 }
 
 .layer-dot-teeth {
-  background-color: #22C55E;
+  background-color: #10B981;
 }
 
 .layer-dot-avail {
@@ -392,11 +430,11 @@ body {
 }
 
 .layer-dot-arch {
-  background-color: #A855F7;
+  background-color: #C084FC;
 }
 
 .layer-dot-occlusion {
-  background-color: #06B6D4;
+  background-color: #38BDF8;
 }
 
 .btn-mini {
@@ -411,6 +449,7 @@ body {
 
 .btn-full {
   width: 100%;
+  height: 32px;
 }
 
 .btn-mode-active {
@@ -733,13 +772,13 @@ body {
   color: var(--text-primary);
 }
 
-/* 슬라이더 (macOS Safari 통일 스타일) */
+/* 슬라이더 (macOS Safari / Windows Chrome·Edge·Firefox 크로스브라우저 통일 스타일) */
 input[type="range"] {
   -webkit-appearance: none;
   appearance: none;
-  height: 4px;
+  height: 16px;
   width: 82px;
-  background-color: var(--border-color);
+  background-color: transparent;
   border-radius: 2px;
   outline: none;
   cursor: pointer;
@@ -749,20 +788,34 @@ input[type="range"].full-slider {
   width: 100%;
 }
 
+input[type="range"]::-webkit-slider-runnable-track {
+  height: 4px;
+  background-color: var(--border-color);
+  border-radius: 2px;
+}
+
 input[type="range"]::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
   width: 12px;
-  height: 12px;
+  height: 14px;
+  margin-top: -5px;
   border-radius: 2px;
   background-color: var(--accent);
   border: 1px solid #FFFFFF;
   cursor: pointer;
 }
 
+input[type="range"]::-moz-range-track {
+  height: 4px;
+  background-color: var(--border-color);
+  border-radius: 2px;
+  border: none;
+}
+
 input[type="range"]::-moz-range-thumb {
   width: 12px;
-  height: 12px;
+  height: 14px;
   border-radius: 2px;
   background-color: var(--accent);
   border: 1px solid #FFFFFF;
@@ -964,7 +1017,7 @@ input[type="range"]::-moz-range-thumb {
   flex-direction: column;
   flex: 0 0 28%;
   width: 28%;
-  min-width: 310px;
+  min-width: 320px;
   min-height: 0;
   background-color: var(--bg-panel);
   overflow-y: auto;
@@ -1083,13 +1136,13 @@ input[type="range"]::-moz-range-thumb {
 .preprocess-warning {
   margin: 0;
   padding: 8px 9px;
-  background-color: rgba(245, 158, 11, 0.1);
-  border: 1px solid rgba(245, 158, 11, 0.45);
+  background-color: var(--status-warn-bg);
+  border: 1px solid var(--status-warn-border);
   border-left: 3px solid var(--status-warn);
   border-radius: var(--radius-sm);
   font-size: 11px;
   line-height: 1.45;
-  color: #FDE68A;
+  color: var(--status-warn-text);
 }
 
 .preprocess-subpanel {
@@ -1147,7 +1200,7 @@ input[type="range"]::-moz-range-thumb {
 }
 
 /* ==========================================================================
-   상태 배지 (soxs-edu-web 표준 색상 의미 100% 통일)
+   상태 배지 (불투명 다크 틴트 토큰 · x-kori-100 / soxs-edu-web 표준 100% 통일)
    - 회색: 미완료/중립 (.status-pending, .status-neutral)
    - 파랑: 진행중 (.status-progress)
    - 초록: 완료/정상 (.status-ok, .status-done)
@@ -1168,15 +1221,15 @@ input[type="range"]::-moz-range-thumb {
 
 .status-pending,
 .status-neutral {
-  background-color: var(--bg-panel);
-  border-color: var(--border-color);
-  color: var(--text-secondary);
+  background-color: var(--status-pending-bg);
+  border-color: var(--status-pending-border);
+  color: var(--status-pending-text);
 }
 
 .status-progress {
-  background-color: var(--accent-muted);
-  border-color: var(--accent);
-  color: #DBEAFE;
+  background-color: var(--status-progress-bg);
+  border-color: var(--status-progress-border);
+  color: var(--status-progress-text);
 }
 
 .status-ok,
@@ -1188,15 +1241,15 @@ input[type="range"]::-moz-range-thumb {
 
 .status-active-warn,
 .status-warn {
-  background-color: rgba(245, 158, 11, 0.16);
-  border-color: var(--status-warn);
-  color: #FDE68A;
+  background-color: var(--status-warn-bg);
+  border-color: var(--status-warn-border);
+  color: var(--status-warn-text);
 }
 
 .status-danger {
-  background-color: rgba(239, 68, 68, 0.16);
-  border-color: var(--status-danger);
-  color: #FCA5A5;
+  background-color: var(--status-danger-bg);
+  border-color: var(--status-danger-border);
+  color: var(--status-danger-text);
 }
 
 /* 2단계 정면 뷰 중심선 편위 수치 신호등 배지 */
@@ -1222,15 +1275,15 @@ input[type="range"]::-moz-range-thumb {
 }
 
 .midline-val-warn {
-  background-color: rgba(245, 158, 11, 0.18);
-  border-color: var(--status-warn);
-  color: #FDE68A;
+  background-color: var(--status-warn-bg);
+  border-color: var(--status-warn-border);
+  color: var(--status-warn-text);
 }
 
 .midline-val-danger {
-  background-color: rgba(239, 68, 68, 0.18);
-  border-color: var(--status-danger);
-  color: #FCA5A5;
+  background-color: var(--status-danger-bg);
+  border-color: var(--status-danger-border);
+  color: var(--status-danger-text);
 }
 
 .form-row {
@@ -1586,13 +1639,13 @@ input[type="range"]::-moz-range-thumb {
 .shared-source-note {
   margin: 0;
   padding: 6px 8px;
-  background-color: rgba(59, 130, 246, 0.1);
-  border: 1px solid rgba(59, 130, 246, 0.35);
+  background-color: var(--status-progress-bg);
+  border: 1px solid var(--status-progress-border);
   border-left: 3px solid var(--accent);
   border-radius: var(--radius-sm);
   font-size: 11px;
   line-height: 1.4;
-  color: #BFDBFE;
+  color: var(--status-progress-text);
 }
 
 /* 펼쳐진 뷰 하단 순차 이동 푸터 */
@@ -1700,6 +1753,8 @@ input[type="range"]::-moz-range-thumb {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   width: 100%;
+  padding: 2px;
+  gap: 2px;
   background-color: var(--bg-base);
   border: 1px solid var(--border-color);
   border-radius: var(--radius-sm);
@@ -1732,7 +1787,7 @@ input[type="range"]::-moz-range-thumb {
 .analysis-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 11px;
+  font-size: 11.5px;
   font-variant-numeric: tabular-nums;
 }
 
@@ -1752,7 +1807,7 @@ input[type="range"]::-moz-range-thumb {
 
 .analysis-table-compact th,
 .analysis-table-compact td {
-  padding: 4px 5px;
+  padding: 5px 5px;
 }
 
 .analysis-table-compact td .status-badge {
@@ -1800,12 +1855,18 @@ input[type="range"]::-moz-range-thumb {
   font-family: var(--font-mono);
 }
 
-.analysis-table tr.row-highlight {
-  background-color: rgba(59, 130, 246, 0.14);
+.analysis-table tbody tr:nth-child(even) {
+  background-color: rgba(255, 255, 255, 0.025);
 }
 
-.analysis-table tr.row-sub {
+.analysis-table tr.row-sub,
+.analysis-table tbody tr.row-sub {
   background-color: rgba(255, 255, 255, 0.03);
+}
+
+.analysis-table tr.row-highlight,
+.analysis-table tbody tr.row-highlight {
+  background-color: rgba(59, 130, 246, 0.14);
 }
 
 .analysis-table tbody tr.row-clickable {
@@ -1860,25 +1921,25 @@ input[type="range"]::-moz-range-thumb {
 .footnote-box {
   margin: 0;
   padding: 7px 9px;
-  background-color: rgba(59, 130, 246, 0.08);
-  border: 1px solid rgba(59, 130, 246, 0.32);
+  background-color: var(--status-progress-bg);
+  border: 1px solid var(--status-progress-border);
   border-left: 3px solid var(--accent);
   border-radius: var(--radius-sm);
   font-size: 11px;
   line-height: 1.45;
-  color: #BFDBFE;
+  color: var(--status-progress-text);
 }
 
 .warn-banner {
   margin: 0;
   padding: 7px 9px;
-  background-color: rgba(245, 158, 11, 0.12);
-  border: 1px solid rgba(245, 158, 11, 0.45);
+  background-color: var(--status-warn-bg);
+  border: 1px solid var(--status-warn-border);
   border-left: 3px solid var(--status-warn);
   border-radius: var(--radius-sm);
   font-size: 11px;
   line-height: 1.45;
-  color: #FDE68A;
+  color: var(--status-warn-text);
 }
 
 .missing-teeth-note {
@@ -1930,11 +1991,11 @@ input[type="range"]::-moz-range-thumb {
 }
 
 .legend-swatch-key {
-  border-top: 2px dashed rgba(236, 72, 153, 0.9);
+  border-top: 2px dashed #22D3EE;
 }
 
 .legend-swatch-student {
-  background-color: #38BDF8;
+  background-color: #60A5FA;
 }
 
 .admin-opacity-control {
@@ -1980,11 +2041,13 @@ input[type="range"]::-moz-range-thumb {
   cursor: pointer;
 }
 
-.student-list-table tbody tr:hover {
+.student-list-table tbody tr:hover,
+.analysis-table.student-list-table tbody tr:hover {
   background-color: var(--bg-surface-hover);
 }
 
-.student-list-table tbody tr.selected {
+.student-list-table tbody tr.selected,
+.analysis-table.student-list-table tbody tr.selected {
   background-color: var(--accent-muted);
 }
 

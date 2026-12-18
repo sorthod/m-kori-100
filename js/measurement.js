@@ -110,7 +110,7 @@ function getMidlineSeverity(ml) {
     return {
       level: 'ok',
       badgeClass: 'midline-val-ok',
-      canvasColor: '#22C55E',
+      canvasColor: '#10B981',
       text: val !== null ? `${val.toFixed(2)} mm` : '0.00 mm (일치)'
     };
   }
@@ -128,7 +128,7 @@ function getMidlineSeverity(ml) {
     return {
       level: 'ok',
       badgeClass: 'midline-val-ok',
-      canvasColor: '#22C55E',
+      canvasColor: '#10B981',
       text: '0.00 mm'
     };
   }
@@ -883,14 +883,31 @@ function drawControlDot(ctx, sp, color, isSelected = false) {
 function drawLabelPill(ctx, x, y, label, color) {
   if (!label) return;
   ctx.save();
-  ctx.font = '600 10px ui-monospace, SFMono-Regular, Menlo, monospace';
+  ctx.font = '600 11px ui-monospace, SFMono-Regular, Menlo, monospace';
   const tw = ctx.measureText(label).width;
-  ctx.fillStyle = 'rgba(18, 18, 18, 0.84)';
-  ctx.fillRect(x - tw / 2 - 3, y - 7, tw + 6, 14);
-  ctx.fillStyle = color;
+  const boxW = tw + 10;
+  const boxH = 18;
+  const bx = x - boxW / 2;
+  const by = y - boxH / 2;
+
+  ctx.fillStyle = 'rgba(15, 18, 22, 0.90)';
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 1;
+
+  if (typeof ctx.roundRect === 'function') {
+    ctx.beginPath();
+    ctx.roundRect(bx + 0.5, by + 0.5, boxW - 1, boxH - 1, 3);
+    ctx.fill();
+    ctx.stroke();
+  } else {
+    ctx.fillRect(bx, by, boxW, boxH);
+    ctx.strokeRect(bx + 0.5, by + 0.5, boxW - 1, boxH - 1);
+  }
+
+  ctx.fillStyle = '#F8FAFC';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(label, x, y);
+  ctx.fillText(label, x, y + 0.5);
   ctx.restore();
 }
 
@@ -911,9 +928,19 @@ function drawRightAngleSymbol(ctx, sProj, sBaseRef, sApex, color, size = 8) {
   const uy2 = (vy2 / len2) * Math.min(size, len2 * 0.45);
 
   ctx.save();
-  ctx.strokeStyle = color;
-  ctx.lineWidth = 1.4;
   ctx.setLineDash([]);
+
+  // 밝은 치아 위 시인성 확보를 위한 어두운 외곽선
+  ctx.strokeStyle = 'rgba(0, 0, 0, 0.75)';
+  ctx.lineWidth = 3.2;
+  ctx.beginPath();
+  ctx.moveTo(sProj.x + ux1, sProj.y + uy1);
+  ctx.lineTo(sProj.x + ux1 + ux2, sProj.y + uy1 + uy2);
+  ctx.lineTo(sProj.x + ux2, sProj.y + uy2);
+  ctx.stroke();
+
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 1.5;
   ctx.beginPath();
   ctx.moveTo(sProj.x + ux1, sProj.y + uy1);
   ctx.lineTo(sProj.x + ux1 + ux2, sProj.y + uy1 + uy2);
@@ -929,8 +956,8 @@ function drawMeasuredSegment(ctx, p1, p2, view, color, label, options = {}) {
   const sp2 = imageToScreen(p2.x, p2.y, view);
 
   ctx.save();
-  ctx.strokeStyle = 'rgba(18, 18, 18, 0.75)';
-  ctx.lineWidth = 3.5;
+  ctx.strokeStyle = 'rgba(0, 0, 0, 0.78)';
+  ctx.lineWidth = 3.8;
   if (dashed) ctx.setLineDash([5, 4]);
   ctx.beginPath();
   ctx.moveTo(sp1.x, sp1.y);
@@ -977,8 +1004,8 @@ function drawProjectedOcclusionSegment(ctx, p1, p2, view, axis, color, label, it
 
   ctx.globalAlpha = 1;
   ctx.setLineDash([]);
-  ctx.strokeStyle = 'rgba(18, 18, 18, 0.78)';
-  ctx.lineWidth = 3.5;
+  ctx.strokeStyle = 'rgba(0, 0, 0, 0.78)';
+  ctx.lineWidth = 3.8;
   ctx.beginPath();
   ctx.moveTo(sCorner.x, sCorner.y);
   ctx.lineTo(sp2.x, sp2.y);
@@ -1016,7 +1043,7 @@ function renderMeasurementsOnCanvas(ctx, view) {
       const itemView = item.viewId || getViewIdForTooth(fdi);
       if (itemView !== viewId) return;
       const label = isNum(item.widthMm) ? `#${fdi} ${item.widthMm.toFixed(1)}` : `#${fdi} (미보정)`;
-      drawMeasuredSegment(ctx, item.p1, item.p2, view, '#22C55E', label, { itemId: `tooth:${fdi}` });
+      drawMeasuredSegment(ctx, item.p1, item.p2, view, '#10B981', label, { itemId: `tooth:${fdi}` });
     });
   }
 
@@ -1044,13 +1071,13 @@ function renderMeasurementsOnCanvas(ctx, view) {
       const archObj = m.arch[archKey] || {};
       if (isPointObj(archObj.width33?.p1) && isPointObj(archObj.width33?.p2)) {
         const lbl = isNum(archObj.width33.mm) ? `3-3 ${archObj.width33.mm.toFixed(1)}` : '3-3';
-        drawMeasuredSegment(ctx, archObj.width33.p1, archObj.width33.p2, view, '#A855F7', lbl, {
+        drawMeasuredSegment(ctx, archObj.width33.p1, archObj.width33.p2, view, '#C084FC', lbl, {
           itemId: `arch:${archKey}:width33`
         });
       }
       if (isPointObj(archObj.width66?.p1) && isPointObj(archObj.width66?.p2)) {
         const lbl = isNum(archObj.width66.mm) ? `6-6 ${archObj.width66.mm.toFixed(1)}` : '6-6';
-        drawMeasuredSegment(ctx, archObj.width66.p1, archObj.width66.p2, view, '#A855F7', lbl, {
+        drawMeasuredSegment(ctx, archObj.width66.p1, archObj.width66.p2, view, '#C084FC', lbl, {
           itemId: `arch:${archKey}:width66`
         });
       }
@@ -1062,7 +1089,7 @@ function renderMeasurementsOnCanvas(ctx, view) {
           : projectPointToLine(depth.p3, depth.p1, depth.p2);
         const depthItemId = `arch:${archKey}:depth`;
 
-        drawMeasuredSegment(ctx, depth.p1, depth.p2, view, '#A855F7', '', {
+        drawMeasuredSegment(ctx, depth.p1, depth.p2, view, '#C084FC', '', {
           dashed: true,
           itemId: depthItemId,
           p1Key: 'p1',
@@ -1070,7 +1097,7 @@ function renderMeasurementsOnCanvas(ctx, view) {
         });
 
         const lbl = isNum(depth.mm) ? `Depth ${depth.mm.toFixed(1)}` : 'Depth';
-        drawMeasuredSegment(ctx, depth.p3, proj, view, '#C084FC', lbl, {
+        drawMeasuredSegment(ctx, depth.p3, proj, view, '#D8B4FE', lbl, {
           dashed: false,
           itemId: depthItemId,
           drawDots: false
@@ -1081,10 +1108,10 @@ function renderMeasurementsOnCanvas(ctx, view) {
         const sp3 = imageToScreen(depth.p3.x, depth.p3.y, view);
         const sProj = imageToScreen(proj.x, proj.y, view);
         const baseRef = dist2D(sProj, sp1) >= dist2D(sProj, sp2) ? sp1 : sp2;
-        drawRightAngleSymbol(ctx, sProj, baseRef, sp3, '#C084FC', 8);
+        drawRightAngleSymbol(ctx, sProj, baseRef, sp3, '#D8B4FE', 8);
 
         const sel3 = Boolean(selectedHandle && selectedHandle.itemId === depthItemId && selectedHandle.pointKey === 'p3');
-        drawControlDot(ctx, sp3, '#C084FC', sel3);
+        drawControlDot(ctx, sp3, '#D8B4FE', sel3);
       }
     }
   }
@@ -1099,7 +1126,7 @@ function renderMeasurementsOnCanvas(ctx, view) {
         ob.p2,
         view,
         'y',
-        '#06B6D4',
+        '#38BDF8',
         isNum(ob.mm) ? `OB ${ob.mm.toFixed(1)}` : 'OB',
         'occ:overbite'
       );
@@ -1113,7 +1140,7 @@ function renderMeasurementsOnCanvas(ctx, view) {
         oj.p2,
         view,
         'x',
-        '#06B6D4',
+        '#38BDF8',
         isNum(oj.mm) ? `OJ ${oj.mm.toFixed(1)}` : 'OJ',
         'occ:overjet'
       );
@@ -1145,7 +1172,7 @@ function renderMeasurementsOnCanvas(ctx, view) {
             c.baselineP1,
             c.baselineP2,
             view,
-            '#EC4899',
+            '#F472B6',
             `COS-${side === 'right' ? 'R' : 'L'}`,
             { dashed: true, itemId: cosItemId, p1Key: 'baselineP1', p2Key: 'baselineP2' }
           );
@@ -1156,7 +1183,7 @@ function renderMeasurementsOnCanvas(ctx, view) {
             c.deepest,
             c.projected,
             view,
-            '#FACC15',
+            '#FDE047',
             isNum(c.depthMm) ? `${c.depthMm.toFixed(2)} mm` : 'COS',
             { dashed: false, itemId: cosItemId, drawDots: false }
           );
@@ -1165,10 +1192,10 @@ function renderMeasurementsOnCanvas(ctx, view) {
           const sDeep = imageToScreen(c.deepest.x, c.deepest.y, view);
           const sProj = imageToScreen(c.projected.x, c.projected.y, view);
           const baseRef = dist2D(sProj, sBase1) >= dist2D(sProj, sBase2) ? sBase1 : sBase2;
-          drawRightAngleSymbol(ctx, sProj, baseRef, sDeep, '#FACC15', 8);
+          drawRightAngleSymbol(ctx, sProj, baseRef, sDeep, '#FDE047', 8);
 
           const selDeep = Boolean(selectedHandle && selectedHandle.itemId === cosItemId && selectedHandle.pointKey === 'deepest');
-          drawControlDot(ctx, sDeep, '#FACC15', selDeep);
+          drawControlDot(ctx, sDeep, '#FDE047', selDeep);
         }
       });
     }
@@ -1182,7 +1209,8 @@ function renderMeasurementsOnCanvas(ctx, view) {
 
     if ((activeTool.kind === 'cos' || activeTool.kind === 'arch_depth') && isPointObj(activeTool.p2)) {
       const sp2 = imageToScreen(activeTool.p2.x, activeTool.p2.y, view);
-      ctx.strokeStyle = activeTool.kind === 'cos' ? '#EC4899' : '#A855F7';
+      const baseColor = activeTool.kind === 'cos' ? '#F472B6' : '#C084FC';
+      ctx.strokeStyle = baseColor;
       ctx.lineWidth = 1.6;
       ctx.setLineDash([5, 4]);
       ctx.beginPath();
@@ -1190,13 +1218,13 @@ function renderMeasurementsOnCanvas(ctx, view) {
       ctx.lineTo(sp2.x, sp2.y);
       ctx.stroke();
       ctx.setLineDash([]);
-      drawControlDot(ctx, sp2, activeTool.kind === 'cos' ? '#EC4899' : '#A855F7', false);
+      drawControlDot(ctx, sp2, baseColor, false);
 
       if (previewScreenPos) {
         const pImg = screenToImage(previewScreenPos.x, previewScreenPos.y, view);
         const proj = projectPointToLine(pImg, activeTool.p1, activeTool.p2);
         const sProj = imageToScreen(proj.x, proj.y, view);
-        ctx.strokeStyle = '#FACC15';
+        ctx.strokeStyle = '#FDE047';
         ctx.lineWidth = 1.5;
         ctx.beginPath();
         ctx.moveTo(previewScreenPos.x, previewScreenPos.y);
@@ -1759,7 +1787,7 @@ function renderOcclusalBody(viewId, m) {
             <input type="checkbox" id="chk-auto-advance-tooth" ${autoAdvanceTooth ? 'checked' : ''}>
             <span>완료 시 다음 치아 · 가용 공간 자동 이동</span>
           </label>
-          <div class="table-scroll" style="max-height:280px; overflow-y:auto;">
+          <div class="table-scroll" style="max-height:42vh; overflow-y:auto;">
             <table class="analysis-table">
               <thead>
                 <tr><th>치아</th><th>폭경</th><th>작업</th></tr>
