@@ -1,0 +1,11 @@
+# OS 및 에디터 임시 파일
+.DS_Store
+Thumbs.db
+.vscode/
+
+# 환자/학생 제출 파일 및 테스트용 이미지 격리
+*.model_edu
+answer_key.json
+*.jpg
+*.jpeg
+*.png

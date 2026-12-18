@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex, nofollow">
+  <title>m-kori-100 | 2D 교정 진단모형 분석</title>
+  <link rel="stylesheet" href="./css/style.css?v=7">
+</head>
+<body>
+  <div id="app-shell">
+    <!-- 최상단 헤더 -->
+    <header id="app-header">
+      <div class="header-left">
+        <div class="app-logo" title="2D 교정 진단모형 분석 교육용 웹 앱">
+          <span class="logo-code">m-kori-100</span>
+        </div>
+
+        <div class="header-divider"></div>
+
+        <div class="student-meta">
+          <label class="meta-field">
+            <span class="meta-label">번호</span>
+            <input type="text" id="student-number" class="meta-input meta-input-sm" placeholder="학번/번호" autocomplete="off">
+          </label>
+          <label class="meta-field">
+            <span class="meta-label">이름</span>
+            <input type="text" id="student-name" class="meta-input meta-input-md" placeholder="이름" autocomplete="off">
+          </label>
+
+          <div class="segmented-control" id="gender-toggle" role="group" aria-label="성별 선택">
+            <button type="button" class="seg-btn" data-gender="M">남</button>
+            <button type="button" class="seg-btn active" data-gender="F">여</button>
+          </div>
+
+          <div class="segmented-control" id="dentition-toggle" role="group" aria-label="치열유형 선택">
+            <button type="button" class="seg-btn active" data-dentition="permanent">영구치열</button>
+            <button type="button" class="seg-btn" data-dentition="mixed">혼합치열</button>
+          </div>
+        </div>
+      </div>
+
+      <nav class="step-bar" id="step-bar" aria-label="분석 단계">
+        <button type="button" class="step-btn active" data-step="1">
+          <span class="step-num">1</span>
+          <span class="step-text">캘리브레이션·대칭</span>
+        </button>
+        <button type="button" class="step-btn" data-step="2">
+          <span class="step-num">2</span>
+          <span class="step-text">기본 계측</span>
+        </button>
+        <button type="button" class="step-btn" data-step="3">
+          <span class="step-num">3</span>
+          <span class="step-text">분석·리포트</span>
+        </button>
+      </nav>
+
+      <div class="header-actions">
+        <button type="button" id="btn-load-work" class="btn btn-ghost" title="저장된 .model_edu 작업 파일 불러오기">불러오기</button>
+        <input type="file" id="input-load-model-edu" accept=".model_edu,.json" hidden>
+        <button type="button" id="btn-temp-save" class="btn btn-secondary">임시 저장</button>
+        <button type="button" id="btn-submit-save" class="btn btn-primary">저장 및 제출</button>
+        <button type="button" id="btn-admin-mode" class="btn btn-ghost">관리모드</button>
+      </div>
+    </header>
+
+    <!-- 메인 워크스페이스 (학생모드: 좌 72% / 우 28% | 관리모드: 좌 20% / 중 52% / 우 28%) -->
+    <main id="app-main">
+      <!-- 관리모드 전용 좌측 20% 사이드바 -->
+      <aside id="admin-sidebar" class="hidden" aria-label="학생 제출 명단 사이드바">
+        <div class="admin-sidebar-header">
+          <h2 class="admin-sidebar-title">학생 제출 명단</h2>
+          <span id="admin-student-count" class="status-badge status-pending">0명</span>
+        </div>
+
+        <div id="admin-dropzone" class="admin-dropzone" role="button" tabindex="0" title=".model_edu 파일을 클릭하거나 드래그하여 일괄 불러오기">
+          <span class="admin-dropzone-title">.model_edu 일괄 불러오기</span>
+          <span class="admin-dropzone-desc">클릭 또는 파일 드래그 앤 드롭</span>
+        </div>
+        <input type="file" id="input-student-files" accept=".model_edu,.json" multiple hidden>
+
+        <div class="admin-key-box">
+          <div class="admin-key-header">
+            <span class="admin-key-title">정답 기준 키 (Answer Key)</span>
+            <span id="admin-key-status" class="status-badge status-pending">미로드</span>
+          </div>
+          <button type="button" id="btn-load-answer-key" class="btn btn-primary btn-full">정답 파일 불러오기</button>
+          <button type="button" id="btn-export-answer-key" class="btn btn-secondary btn-full">현재 작업을 정답으로 저장</button>
+          <input type="file" id="input-answer-key" accept=".json,.model_edu" hidden>
+        </div>
+
+        <div id="admin-student-list" class="admin-student-list" role="listbox" aria-label="학생 제출 파일 목록">
+          <div class="admin-student-empty">불러온 학생 과제가 없습니다.<br>위 영역에 .model_edu 파일을 놓으세요.</div>
+        </div>
+
+        <div class="admin-sidebar-footer">학생 전환: 클릭 또는 ↑ / ↓ 방향키</div>
+      </aside>
+
+      <!-- 중앙(학생모드 좌측) 캔버스 영역 -->
+      <section id="workspace-pane" aria-label="영상 캔버스 작업 영역">
+        <!-- 상단 1행: 6개 모형 뷰 탭 바 (model_config.json 기준으로 app.js에서 단일 생성) -->
+        <div id="view-tabs-bar" role="tablist" aria-label="모형 뷰 선택"></div>
+
+        <!-- 상단 2행: 단순화된 영상 툴바 -->
+        <div id="image-toolbar">
+          <div class="toolbar-group toolbar-zoom-group">
+            <button type="button" id="btn-zoom-out" class="btn btn-toolbar btn-zoom-step" title="축소" aria-label="축소">-</button>
+            <span id="zoom-readout" class="zoom-readout" title="현재 확대 배율">100%</span>
+            <button type="button" id="btn-zoom-in" class="btn btn-toolbar btn-zoom-step" title="확대" aria-label="확대">+</button>
+            <button type="button" id="btn-fit-view" class="btn btn-toolbar">화면 맞춤</button>
+          </div>
+
+          <div class="toolbar-divider"></div>
+
+          <div class="toolbar-group toolbar-layers" role="group" aria-label="가이드 레이어">
+            <button type="button" id="toggle-layer-grid" class="btn btn-layer" aria-pressed="false">격자</button>
+            <button type="button" id="toggle-layer-symmetry" class="btn btn-layer active" aria-pressed="true">대칭 가이드</button>
+          </div>
+
+          <div class="toolbar-divider"></div>
+
+          <div class="toolbar-group toolbar-layers" role="group" aria-label="개별 계측선 레이어">
+            <button type="button" id="toggle-layer-teeth" class="btn btn-layer active" aria-pressed="true">
+              <span class="layer-dot layer-dot-teeth" aria-hidden="true"></span>치아폭
+            </button>
+            <button type="button" id="toggle-layer-avail" class="btn btn-layer active" aria-pressed="true">
+              <span class="layer-dot layer-dot-avail" aria-hidden="true"></span>가용공간
+            </button>
+            <button type="button" id="toggle-layer-arch" class="btn btn-layer active" aria-pressed="true">
+              <span class="layer-dot layer-dot-arch" aria-hidden="true"></span>악궁
+            </button>
+            <button type="button" id="toggle-layer-occlusion" class="btn btn-layer active" aria-pressed="true">
+              <span class="layer-dot layer-dot-occlusion" aria-hidden="true"></span>교합·COS
+            </button>
+          </div>
+        </div>
+
+        <!-- 중앙 HTML5 Canvas 영역 -->
+        <div id="canvas-stage">
+          <canvas id="main-canvas"></canvas>
+
+          <!-- 상·하악 교합면 좌우 방향 고정 배지 -->
+          <div id="orientation-badges" aria-hidden="true">
+            <span id="orientation-badge-r" class="orient-badge orient-badge-left">R</span>
+            <span id="orientation-badge-l" class="orient-badge orient-badge-right">L</span>
+          </div>
+
+          <!-- 이미지 미로드 안내 오버레이 -->
+          <div id="canvas-empty-state">
+            <div class="empty-card">
+              <p class="empty-title" id="empty-view-title">상악 교합면 이미지가 로드되지 않았습니다</p>
+              <p class="empty-desc">모형 이미지 파일(단일 또는 다중)을 이 영역에 드래그 앤 드롭하거나,<br>아래 버튼으로 선택하세요. (다중 선택 시 파일명 키워드 자동 매칭)</p>
+              <button type="button" id="btn-empty-load" class="btn btn-primary">이미지 파일 선택</button>
+              <input type="file" id="input-file-picker" accept="image/*" multiple hidden>
+            </div>
+          </div>
+
+          <!-- 하단 조작 상태 HUD -->
+          <div id="canvas-hud-bar">
+            <span id="hud-mode-badge" class="hud-item hud-mode">탐색 모드</span>
+            <span id="hud-hint" class="hud-item">휠: 커서 중심 확대/축소 · 우클릭 또는 Space+드래그: 이동</span>
+            <span id="hud-scale-info" class="hud-item hud-right">미보정</span>
+          </div>
+
+          <!-- 알림 토스트 -->
+          <div id="toast-container" aria-live="polite"></div>
+        </div>
+      </section>
+
+      <!-- 우측 28% 인스펙터 패널 -->
+      <aside id="inspector-pane" aria-label="분석 제어 인스펙터">
+        <!-- Step 1: 캘리브레이션·대칭 -->
+        <div id="inspector-step-1" class="inspector-section-group">
+          <div class="inspector-header">
+            <h2 class="inspector-title">1. 캘리브레이션 · 대칭</h2>
+            <span id="inspector-active-view" class="view-chip">상악 교합면</span>
+          </div>
+
+          <!-- 전처리: 자르기 · 익명화 아코디언 (기본 열림) -->
+          <section class="panel-card accordion-card" id="preprocess-card">
+            <button type="button" id="btn-preprocess-accordion" class="accordion-trigger" aria-expanded="true" aria-controls="preprocess-accordion-body">
+              <span class="accordion-title-wrap">
+                <span class="accordion-chevron" aria-hidden="true">▸</span>
+                <span class="card-title">전처리: 자르기 · 익명화</span>
+              </span>
+              <span id="preprocess-mode-badge" class="status-badge status-neutral">열림</span>
+            </button>
+
+            <div id="preprocess-accordion-body" class="accordion-body">
+              <!-- 1. 모드 토글 버튼 -->
+              <div class="button-row">
+                <button type="button" id="btn-preprocess-crop" class="btn btn-secondary btn-flex">영역 자르기</button>
+                <button type="button" id="btn-preprocess-mask" class="btn btn-secondary btn-flex">검은 박스 가리기</button>
+                <button type="button" id="btn-preprocess-cancel" class="btn btn-ghost" disabled>취소</button>
+              </div>
+
+              <!-- 2. 영역 자르기 활성 컨트롤 -->
+              <div id="preprocess-crop-controls" class="preprocess-subpanel hidden">
+                <div class="form-row">
+                  <span class="field-label">선택 영역 크기 (1:1 원본)</span>
+                  <span id="crop-size-readout" class="mono-readout">미지정</span>
+                </div>
+                <p class="helper-text">좌클릭 드래그로 영역을 지정하고, 내부 이동 또는 8개 핸들로 크기를 조절하세요.</p>
+                <button type="button" id="btn-apply-crop-single" class="btn btn-primary btn-full" disabled>현재 뷰 자르기 적용</button>
+                <button type="button" id="btn-apply-crop-batch" class="btn btn-secondary btn-full" disabled>동일 해상도 모형 뷰 일괄 자르기</button>
+              </div>
+
+              <!-- 3. 검은 박스 가리기 활성 컨트롤 -->
+              <div id="preprocess-mask-controls" class="preprocess-subpanel hidden">
+                <div class="form-row">
+                  <span class="field-label">대기 중인 마스킹 박스</span>
+                  <span id="mask-count-readout" class="mono-readout">0개</span>
+                </div>
+                <p class="helper-text">좌클릭 드래그로 검은 박스를 추가하세요. 기존 박스를 더블클릭하면 개별 삭제됩니다.</p>
+                <div class="button-row">
+                  <button type="button" id="btn-mask-undo" class="btn btn-secondary btn-flex" disabled>마지막 박스 취소</button>
+                  <button type="button" id="btn-apply-mask" class="btn btn-primary btn-flex" disabled>마스킹 영구 적용</button>
+                </div>
+              </div>
+
+              <!-- 4. 익명화 파일 내보내기 -->
+              <div class="preprocess-export-box">
+                <div class="form-row">
+                  <label for="input-export-prefix" class="field-label">파일명 접두어</label>
+                  <input type="text" id="input-export-prefix" class="meta-input preprocess-prefix-input" value="Case_01" placeholder="Case_01" autocomplete="off">
+                </div>
+                <div class="preprocess-export-actions">
+                  <button type="button" id="btn-export-current-png" class="btn btn-secondary btn-full" disabled>현재 뷰 PNG 저장</button>
+                  <button type="button" id="btn-export-all-png" class="btn btn-secondary btn-full" disabled>전체 로드 뷰 익명화 PNG 저장</button>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- 캘리브레이션 카드 (간소화) -->
+          <section class="panel-card" id="calibration-card">
+            <div class="card-header">
+              <h3 class="card-title">스케일 캘리브레이션</h3>
+              <span id="cal-status-badge" class="status-badge status-pending">미완료</span>
+            </div>
+
+            <div class="form-row">
+              <label for="input-cal-mm" class="field-label">기준 눈금 길이 (mm)</label>
+              <div class="input-unit-group">
+                <input type="number" id="input-cal-mm" class="field-input" value="10" min="0.5" max="200" step="0.5">
+                <span class="unit-label">mm</span>
+              </div>
+            </div>
+            <p class="helper-text">표준 자 기준: <strong>작은 눈금 1칸 = 1 mm</strong> (기본 10 mm = 1 cm)</p>
+
+            <div class="button-row">
+              <button type="button" id="btn-cal-mode" class="btn btn-primary btn-flex">기준 눈금 2점 지정</button>
+              <button type="button" id="btn-cal-reset" class="btn btn-secondary">초기화</button>
+            </div>
+
+            <div class="cal-result-box">
+              <span class="cal-result-label">계산된 축척 (mm/px)</span>
+              <span id="cal-mm-per-px" class="cal-result-value">-</span>
+            </div>
+
+            <p class="hint-box">지정한 점은 드래그·방향키(Shift=5px)로 미세 조정할 수 있으며, Alt+클릭·Delete·더블클릭으로 초기화됩니다.</p>
+
+            <div class="card-footer-action">
+              <button type="button" id="btn-apply-cal-all" class="btn btn-secondary btn-full" disabled>다른 모형 뷰에 동일 배율 적용</button>
+              <p class="helper-text helper-compact">나머지 5개 모형 뷰에 현재 배율을 일괄 적용합니다.</p>
+            </div>
+          </section>
+
+          <!-- 대칭 배열 카드 -->
+          <section class="panel-card" id="symmetry-card">
+            <div class="card-header">
+              <h3 class="card-title">교합면 대칭 배열</h3>
+              <span id="sym-status-badge" class="status-badge status-neutral">교합면 전용</span>
+            </div>
+
+            <div id="symmetry-non-occlusal-notice" class="notice-box hidden">
+              대칭 배열 및 정중선 정렬은 <strong>상악 교합면</strong> 또는 <strong>하악 교합면</strong> 뷰에서만 사용할 수 있습니다.
+            </div>
+
+            <div id="symmetry-controls-body">
+              <p class="helper-text">정중구개봉선(또는 정중시상선) 위 2점을 클릭하면 해당 선이 수직(90°)이 되도록 자동 회전 정렬됩니다.</p>
+
+              <div class="button-row">
+                <button type="button" id="btn-midline-mode" class="btn btn-primary btn-flex">정중선 지정</button>
+                <button type="button" id="btn-midline-reset" class="btn btn-secondary">선 초기화</button>
+              </div>
+
+              <div class="rotation-control">
+                <div class="rotation-header">
+                  <label for="slider-rotation" class="field-label">수동 미세 회전</label>
+                  <div class="rotation-readout-group">
+                    <span id="val-rotation" class="mono-readout">0.0°</span>
+                    <button type="button" id="btn-rotation-reset" class="btn btn-mini">회전 초기화</button>
+                  </div>
+                </div>
+                <input type="range" id="slider-rotation" class="full-slider" min="-15" max="15" step="0.1" value="0">
+                <div class="slider-ticks">
+                  <span>-15°</span>
+                  <span>0°</span>
+                  <span>+15°</span>
+                </div>
+              </div>
+
+              <div class="symmetry-toggles">
+                <button type="button" id="btn-toggle-sym-grid" class="btn btn-secondary btn-full" aria-pressed="false">대칭 격자 켜기 (1 mm / 5 mm)</button>
+                <button type="button" id="btn-reset-hguide" class="btn btn-secondary btn-full">수평 비교선 중앙 복원</button>
+              </div>
+
+              <p class="hint-box">노란색 수평 비교선은 캔버스 위에서 직접 마우스로 상하 드래그하여 좌우 치아 대칭 위치를 비교할 수 있습니다.</p>
+            </div>
+          </section>
+
+          <div class="step-footer-action">
+            <button type="button" id="btn-step1-next" class="btn btn-primary btn-full">2단계 기본 계측으로 이동 →</button>
+          </div>
+        </div>
+
+        <!-- Step 2: 기본 계측 (Phase 2 확장 훅) -->
+        <div id="inspector-step-2" class="inspector-section-group hidden" data-phase="2">
+          <div class="inspector-header">
+            <h2 class="inspector-title">2. 기본 계측</h2>
+            <span class="view-chip">Phase 2</span>
+          </div>
+          <div id="step2-mount" class="placeholder-panel">
+            <p class="placeholder-title">기본 계측 모듈 대기 중</p>
+            <p class="placeholder-desc">치아 근원심 폭경, 가용 공간(Available Space), 악궁 폭경·장경, 수평/수직 피개, COS 계측 UI가 이 컨테이너에 연결됩니다.</p>
+          </div>
+        </div>
+
+        <!-- Step 3: 분석·리포트 (Phase 3) -->
+        <div id="inspector-step-3" class="inspector-section-group hidden" data-phase="3">
+          <div class="inspector-header no-print">
+            <h2 class="inspector-title">3. 분석 · 리포트</h2>
+            <span id="analysis-dentition-chip" class="view-chip">영구치열</span>
+          </div>
+          <div id="step3-mount" class="analysis-mount"></div>
+        </div>
+
+        <!-- 관리모드 (Phase 3) -->
+        <div id="inspector-admin" class="inspector-section-group hidden" data-phase="3">
+          <div class="inspector-header">
+            <h2 class="inspector-title">관리모드 · 자동 채점</h2>
+            <button type="button" id="btn-exit-admin" class="btn btn-mini">학생 모드 복귀</button>
+          </div>
+          <div id="admin-mount" class="admin-mount"></div>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <!-- 제출 완료 및 클래스룸 링크 안내 모달 -->
+  <div id="submission-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="submission-modal-title">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h3 id="submission-modal-title" class="modal-title">과제 파일 저장 완료</h3>
+        <button type="button" id="btn-close-submission-modal" class="btn btn-mini">닫기</button>
+      </div>
+      <div class="modal-body">
+        <p id="submission-modal-filename" class="modal-filename"></p>
+        <p class="helper-text">다운로드된 <strong>.model_edu</strong> 파일을 아래 과제 제출 링크에 업로드하세요.</p>
+        <div class="modal-link-box">
+          <a id="submission-classroom-link" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-full">과제 제출 페이지로 이동</a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 인쇄 전용 워크시트 컨테이너 (화면에서는 숨김, @media print에서만 출력) -->
+  <section id="print-worksheet-root" aria-hidden="true"></section>
+
+  <script type="module" src="./js/app.js?v=7"></script>
+</body>
+</html>
