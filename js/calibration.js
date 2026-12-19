@@ -114,6 +114,9 @@ function hitTestCalibration(screenPos, view) {
 
 function hitTestHorizontalGuide(screenPos, view) {
   const state = getState();
+  if (state.activeStep !== 1 || state.isAdminMode) {
+    return false;
+  }
   if (!view || !view.isOcclusal || !view.image || !state.layers.symmetryGuide) {
     return false;
   }

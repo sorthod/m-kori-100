@@ -635,17 +635,20 @@ export function computeAllAnalysis(stateOverride = null) {
     })
   };
 
-  // 3. 측방·악궁 분석 (Lee 2004 성별 기준)
-  const archNorm = norms.archParameters?.lee2004?.[gender] || {};
+  // 3. 측방·악궁 비교 (상악 vs 하악 차이)
   const upperArch = getArchParams(measurements, 'upper', baseState);
   const lowerArch = getArchParams(measurements, 'lower', baseState);
-  const width33Ratio =
-    isNum(upperArch.width33) && upperArch.width33 > 0 && isNum(lowerArch.width33)
-      ? (lowerArch.width33 / upperArch.width33) * 100
+  const diff33 =
+    isNum(upperArch.width33) && isNum(lowerArch.width33)
+      ? upperArch.width33 - lowerArch.width33
       : null;
-  const width66Ratio =
-    isNum(upperArch.width66) && upperArch.width66 > 0 && isNum(lowerArch.width66)
-      ? (lowerArch.width66 / upperArch.width66) * 100
+  const diff66 =
+    isNum(upperArch.width66) && isNum(lowerArch.width66)
+      ? upperArch.width66 - lowerArch.width66
+      : null;
+  const diffDepth =
+    isNum(upperArch.depth) && isNum(lowerArch.depth)
+      ? upperArch.depth - lowerArch.depth
       : null;
 
   // 4. 혼합치열 예측 계산 (4종: Seo 2009 · Moon 75% 2006 · Tanaka & Johnston · Moyers 75%)
@@ -800,9 +803,9 @@ export function computeAllAnalysis(stateOverride = null) {
     arch: {
       upper: upperArch,
       lower: lowerArch,
-      norm: archNorm,
-      width33Ratio,
-      width66Ratio
+      diff33,
+      diff66,
+      diffDepth
     },
     ald: {
       upperAvail,
@@ -858,7 +861,7 @@ export function getAnalysisSummary(stateOverride = null) {
 function buildWorksheetSections(res) {
   const archTable = {
     headers: ['구분', '3-3 폭경', '6-6 폭경', '악궁 깊이', '악궁 형태'],
-    colRatios: [0.14, 0.22, 0.22, 0.22, 0.2],
+    colRatios: [0.16, 0.21, 0.21, 0.21, 0.21],
     rows: [
       [
         '상악',
@@ -873,6 +876,13 @@ function buildWorksheetSections(res) {
         fmt(res.arch.lower.width66, 2, ' mm'),
         fmt(res.arch.lower.depth, 2, ' mm'),
         res.arch.lower.form
+      ],
+      [
+        '차이(상-하)',
+        fmtSigned(res.arch.diff33, 2, ' mm'),
+        fmtSigned(res.arch.diff66, 2, ' mm'),
+        fmtSigned(res.arch.diffDepth, 2, ' mm'),
+        '-'
       ]
     ]
   };
@@ -1245,71 +1255,59 @@ function renderSubTabBoltonSize(res) {
 }
 
 function renderSubTabArch(res) {
-  const n = res.arch.norm || {};
   const u = res.arch.upper;
   const l = res.arch.lower;
-
-  const makeRow = (label, val, normObj) => {
-    const mean = normObj ? toNum(normObj.mean ?? normObj) : null;
-    const sd = normObj && typeof normObj === 'object' ? toNum(normObj.sd) : null;
-    const z = isNum(val) && isNum(mean) && isNum(sd) && sd > 0 ? (val - mean) / sd : null;
-    const normStr = isNum(mean) ? (isNum(sd) ? `${mean.toFixed(2)}±${sd.toFixed(2)}` : `${mean.toFixed(2)}`) : '-';
-    return `
-      <tr>
-        <td class="col-left col-wrap">${label}</td>
-        <td class="mono ${getZScoreClass(z)}">${fmt(val, 2)}</td>
-        <td class="mono">${normStr}</td>
-        <td class="mono ${getZScoreClass(z)}">${fmtSigned(z, 1)}</td>
-      </tr>
-    `;
-  };
 
   return `
     <section class="panel-card">
       <div class="card-header">
-        <h3 class="card-title">측방 · 악궁 계측 비교 (Lee 2004 ${res.gender === 'M' ? '남' : '여'})</h3>
+        <h3 class="card-title">측방 · 악궁 비교 (상악 vs 하악)</h3>
       </div>
       <div class="table-scroll table-no-xscroll">
         <table class="analysis-table analysis-table-compact">
           <colgroup>
-            <col style="width:41%">
-            <col style="width:18%">
-            <col style="width:27%">
-            <col style="width:14%">
+            <col style="width:34%">
+            <col style="width:22%">
+            <col style="width:22%">
+            <col style="width:22%">
           </colgroup>
           <thead>
             <tr>
-              <th class="col-left">항목 (mm)</th>
-              <th>측정값</th>
-              <th>기준(±SD)</th>
-              <th>Z</th>
+              <th class="col-left">항목</th>
+              <th style="text-align:right;">상악(mm)</th>
+              <th style="text-align:right;">하악(mm)</th>
+              <th style="text-align:right;">차이(상-하)</th>
             </tr>
           </thead>
           <tbody>
-            ${makeRow('상악 견치간 폭경 (3-3)', u.width33, n.maxWidth33)}
-            ${makeRow('상악 대구치간 폭경 (6-6)', u.width66, n.maxWidth66)}
-            ${makeRow('상악 악궁 깊이 (Depth)', u.depth, n.maxLength)}
-            ${makeRow('하악 견치간 폭경 (3-3)', l.width33, n.mandWidth33)}
-            ${makeRow('하악 대구치간 폭경 (6-6)', l.width66, n.mandWidth66)}
-            ${makeRow('하악 악궁 깊이 (Depth)', l.depth, n.mandLength)}
+            <tr>
+              <td class="col-left col-wrap">견치 폭경 (3-3)</td>
+              <td class="mono">${fmt(u.width33, 2)}</td>
+              <td class="mono">${fmt(l.width33, 2)}</td>
+              <td class="mono">${fmtSigned(res.arch.diff33, 2)}</td>
+            </tr>
+            <tr>
+              <td class="col-left col-wrap">구치 폭경 (6-6)</td>
+              <td class="mono">${fmt(u.width66, 2)}</td>
+              <td class="mono">${fmt(l.width66, 2)}</td>
+              <td class="mono">${fmtSigned(res.arch.diff66, 2)}</td>
+            </tr>
+            <tr>
+              <td class="col-left col-wrap">악궁 깊이</td>
+              <td class="mono">${fmt(u.depth, 2)}</td>
+              <td class="mono">${fmt(l.depth, 2)}</td>
+              <td class="mono">${fmtSigned(res.arch.diffDepth, 2)}</td>
+            </tr>
           </tbody>
         </table>
       </div>
 
-      <div class="metric-grid-2">
-        <div class="metric-box">
-          <span class="metric-label">상악 / 하악 악궁 형태</span>
-          <span class="metric-val">${escapeHtml(u.form)} / ${escapeHtml(l.form)}</span>
-        </div>
-        <div class="metric-box">
-          <span class="metric-label">하/상악 폭경비 (3-3 / 6-6)</span>
-          <span class="metric-val">${fmt(res.arch.width33Ratio, 1, '%')} / ${fmt(res.arch.width66Ratio, 1, '%')}</span>
-        </div>
+      <div class="metric-box">
+        <span class="metric-label">상악 / 하악 악궁 형태</span>
+        <span class="metric-val">${escapeHtml(u.form)} / ${escapeHtml(l.form)}</span>
       </div>
 
-      <p class="footnote-box">
-        ※ Lee et al.(2004) 기준치는 교두정 Centroid 기준이며, 상악 대구치 중심와(Central Fossa) 계측 시 해석에 유의하세요.
-      </p>
+      <p class="helper-text">※ 차이 = 상악 − 하악 (양수(+): 상악이 큼 · 음수(−): 하악이 큼)</p>
     </section>
   `;
 }
@@ -1585,7 +1583,6 @@ function buildWorksheetTablesHtml(res, isPrint = false) {
   return `
     ${headerBlock}
     ${sectionsHtml}
-    ${isPrint ? '<p class="print-footnote">※ Lee et al.(2004) 악궁 폭경 기준치는 교두정 Centroid 기준이며, 상악 대구치 중심와(Central Fossa) 계측 시 해석에 유의하세요.</p>' : ''}
   `;
 }
 
@@ -1758,16 +1755,6 @@ export async function exportWorksheetPng() {
     });
     y += 28;
   });
-
-  c.fillStyle = '#4B5563';
-  c.font = '500 12px -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", sans-serif';
-  c.textAlign = 'left';
-  c.textBaseline = 'alphabetic';
-  c.fillText(
-    '※ Lee et al.(2004) 기준치는 교두정 Centroid 기준이며, 상악 대구치 중심와(Central Fossa) 계측 시 해석에 유의하세요.',
-    margin,
-    y
-  );
 
   const num = sanitizeFilenamePart(stu.number, 'nonum');
   const name = sanitizeFilenamePart(stu.name, 'noname');

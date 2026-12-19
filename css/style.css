@@ -459,6 +459,20 @@ select option {
   font-weight: 700;
 }
 
+.btn-next-highlight {
+  background-color: var(--accent);
+  border-color: #60A5FA;
+  color: #FFFFFF;
+  font-weight: 700;
+  box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.35);
+}
+
+.btn-next-highlight:hover:not(:disabled) {
+  background-color: var(--accent-hover);
+  border-color: #93C5FD;
+  box-shadow: 0 0 0 2px rgba(96, 165, 250, 0.45);
+}
+
 /* ==========================================================================
    메인 워크스페이스 (학생모드: 좌 72% / 우 28% | 관리모드: 좌 20% / 중 52% / 우 28%)
    ========================================================================== */

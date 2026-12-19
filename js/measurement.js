@@ -32,6 +32,7 @@ import {
 const FALLBACK_UPPER_TEETH_FDI = ['16', '15', '14', '13', '12', '11', '21', '22', '23', '24', '25', '26'];
 const FALLBACK_LOWER_TEETH_FDI = ['46', '45', '44', '43', '42', '41', '31', '32', '33', '34', '35', '36'];
 const EXCLUDED_TEETH_FDI = new Set(['17', '27', '37', '47']);
+const MIXED_DEFAULT_UNERUPTED_FDI = ['15', '14', '13', '23', '24', '25', '45', '44', '43', '33', '34', '35'];
 
 const FALLBACK_VIEW_ORDER = [
   VIEW_IDS.UPPER_OCCLUSAL,
@@ -201,6 +202,36 @@ function ensureMeasurementBuckets() {
   return m;
 }
 
+function syncMixedDentitionDefaults(prevDentition, nextDentition) {
+  const m = ensureMeasurementBuckets();
+  let changed = false;
+
+  if (nextDentition === 'mixed') {
+    MIXED_DEFAULT_UNERUPTED_FDI.forEach((fdi) => {
+      if (!m.teeth[fdi]) {
+        m.teeth[fdi] = {
+          viewId: getViewIdForTooth(fdi),
+          p1: null,
+          p2: null,
+          widthMm: null,
+          status: 'unerupted',
+          autoMixedDefault: true
+        };
+        changed = true;
+      }
+    });
+  } else if (prevDentition === 'mixed' && nextDentition === 'permanent') {
+    MIXED_DEFAULT_UNERUPTED_FDI.forEach((fdi) => {
+      if (m.teeth[fdi]?.autoMixedDefault === true) {
+        delete m.teeth[fdi];
+        changed = true;
+      }
+    });
+  }
+
+  return changed;
+}
+
 function isPointObj(pt) {
   return Boolean(pt && isNum(pt.x) && isNum(pt.y));
 }
@@ -218,6 +249,15 @@ function isToothItemDone(item) {
 
 function isAvailSegDone(item) {
   return Boolean(item && ((isPointObj(item.p1) && isPointObj(item.p2)) || isNum(item.lengthMm)));
+}
+
+function isArchFieldDone(archObj, field) {
+  if (!archObj || !archObj[field]) return false;
+  const val = archObj[field];
+  if (field === 'depth') {
+    return Boolean((isPointObj(val.p1) && isPointObj(val.p2) && isPointObj(val.p3)) || isNum(val.mm));
+  }
+  return Boolean((isPointObj(val.p1) && isPointObj(val.p2)) || isNum(val.mm));
 }
 
 function getProgressBadgeClass(done, total) {
@@ -275,6 +315,41 @@ function disarmTool() {
   requestRender();
 }
 
+function tryAutoTransitionToArch(arch, viewId) {
+  const m = ensureMeasurementBuckets();
+  const availBucket = m.availableSpace[arch] || {};
+  const allAvailDone = AVAIL_SEGS.every((seg) => isAvailSegDone(availBucket[seg]));
+  if (!allAvailDone) return false;
+
+  if (!openSubSections[viewId]) {
+    openSubSections[viewId] = { teeth: false, avail: false, arch: true };
+  } else {
+    openSubSections[viewId].avail = false;
+    openSubSections[viewId].arch = true;
+  }
+
+  const archObj = m.arch[arch] || {};
+  if (!isArchFieldDone(archObj, 'width33')) {
+    armTool({ kind: 'arch', arch, field: 'width33', viewId, p1: null });
+    showToast('가용 공간 완료! 악궁(3-3 폭경) 계측으로 자동 이동합니다.', 'success');
+    return true;
+  }
+  if (!isArchFieldDone(archObj, 'width66')) {
+    armTool({ kind: 'arch', arch, field: 'width66', viewId, p1: null });
+    showToast('가용 공간 완료! 악궁(6-6 폭경) 계측으로 자동 이동합니다.', 'success');
+    return true;
+  }
+  if (!isArchFieldDone(archObj, 'depth')) {
+    armTool({ kind: 'arch_depth', arch, field: 'depth', viewId, p1: null, p2: null });
+    showToast('가용 공간 완료! 악궁 깊이 계측으로 자동 이동합니다.', 'success');
+    return true;
+  }
+
+  disarmTool();
+  showToast('악궁 계측 완료! 악궁 형태 확인 후 하단 [다음 뷰로 이동] 버튼을 클릭하세요.', 'success');
+  return true;
+}
+
 function tryAutoTransitionToAvailableSpace(arch, viewId) {
   if (!autoAdvanceTooth) return false;
   const m = ensureMeasurementBuckets();
@@ -295,8 +370,7 @@ function tryAutoTransitionToAvailableSpace(arch, viewId) {
     armTool({ kind: 'avail', arch, seg: firstUnmeasuredSeg, viewId, p1: null });
     showToast(`치아 폭경 완료! 가용 공간(${firstUnmeasuredSeg}) 계측으로 자동 이동합니다.`, 'success');
   } else {
-    disarmTool();
-    showToast('치아 폭경 및 가용 공간 계측이 모두 완료되었습니다.', 'success');
+    return tryAutoTransitionToArch(arch, viewId);
   }
   return true;
 }
@@ -370,18 +444,10 @@ function getOcclusalSubProgress(m, arch) {
 
   const archBucket = m.arch[arch] || {};
   let archDone = 0;
-  if (archBucket.width33 && ((isPointObj(archBucket.width33.p1) && isPointObj(archBucket.width33.p2)) || isNum(archBucket.width33.mm))) {
-    archDone += 1;
-  }
-  if (archBucket.width66 && ((isPointObj(archBucket.width66.p1) && isPointObj(archBucket.width66.p2)) || isNum(archBucket.width66.mm))) {
-    archDone += 1;
-  }
-  if (archBucket.depth && ((isPointObj(archBucket.depth.p1) && isPointObj(archBucket.depth.p2) && isPointObj(archBucket.depth.p3)) || isNum(archBucket.depth.mm))) {
-    archDone += 1;
-  }
-  if (archBucket.form) {
-    archDone += 1;
-  }
+  if (isArchFieldDone(archBucket, 'width33')) archDone += 1;
+  if (isArchFieldDone(archBucket, 'width66')) archDone += 1;
+  if (isArchFieldDone(archBucket, 'depth')) archDone += 1;
+  if (archBucket.form) archDone += 1;
 
   return {
     teethDone,
@@ -453,6 +519,26 @@ function getViewProgress(viewId, m) {
   return { done: 0, total: 0 };
 }
 
+function isViewReadyForNext(viewId, m) {
+  if (viewId === VIEW_IDS.PANORAMA) {
+    return false;
+  }
+  if (viewId === VIEW_IDS.UPPER_OCCLUSAL || viewId === VIEW_IDS.LOWER_OCCLUSAL) {
+    const arch = viewId === VIEW_IDS.UPPER_OCCLUSAL ? 'upper' : 'lower';
+    const teethDoneAll = getTeethOrder(arch).every((fdi) => isToothItemDone(m.teeth[fdi]));
+    const availDoneAll = AVAIL_SEGS.every((seg) => isAvailSegDone(m.availableSpace[arch]?.[seg]));
+    const archObj = m.arch[arch] || {};
+    const archMeasuredAll =
+      isArchFieldDone(archObj, 'width33') &&
+      isArchFieldDone(archObj, 'width66') &&
+      isArchFieldDone(archObj, 'depth');
+    return teethDoneAll && availDoneAll && archMeasuredAll;
+  }
+
+  const prog = getViewProgress(viewId, m);
+  return prog.total > 0 && prog.done >= prog.total;
+}
+
 function getRequiredViewsSummary(m) {
   const state = getState();
   const isMixed = state.student?.dentitionType === 'mixed';
@@ -487,6 +573,7 @@ function getRequiredViewsSummary(m) {
 function updateSummaryAndProgressBadgesInPlace() {
   const mount = document.getElementById('step2-mount');
   if (!mount) return;
+  const state = getState();
   const m = ensureMeasurementBuckets();
   const summary = getRequiredViewsSummary(m);
 
@@ -507,6 +594,17 @@ function updateSummaryAndProgressBadgesInPlace() {
     const prog = getViewProgress(vid, m);
     badge.textContent = `${prog.done}/${prog.total}`;
     badge.className = `status-badge ${getProgressBadgeClass(prog.done, prog.total)}`;
+  });
+
+  // 현재 활성 뷰 하단 [다음 뷰로 이동] / [3단계 이동] 버튼 강조 즉시 동기화
+  const ready = isViewReadyForNext(state.activeViewId, m);
+  mount.querySelectorAll('[data-next-view-btn]').forEach((btn) => {
+    const isStep3Btn = btn.hasAttribute('data-goto-step3');
+    btn.classList.toggle('btn-next-highlight', ready);
+    if (!isStep3Btn) {
+      btn.classList.toggle('btn-primary', ready);
+      btn.classList.toggle('btn-secondary', !ready);
+    }
   });
 }
 
@@ -1349,9 +1447,7 @@ function handleCanvasMouseDown(e) {
       disarmTool();
       notifyDataChanged();
       showToast(
-        isNum(valMm)
-          ? `${arch === 'upper' ? '상악' : '하악'} 악궁 깊이: ${valMm.toFixed(2)} mm`
-          : `${arch === 'upper' ? '상악' : '하악'} 악궁 깊이 좌표 저장 완료 (미보정)`,
+        '악궁 계측 완료! 악궁 형태 확인 후 하단 [다음 뷰로 이동] 버튼을 클릭하세요.',
         'success'
       );
       return;
@@ -1410,7 +1506,8 @@ function handleCanvasMouseDown(e) {
       p1: activeTool.p1,
       p2: imgPos,
       widthMm,
-      status: 'measured'
+      status: 'measured',
+      autoMixedDefault: false
     };
     selectedHandle = {
       itemId: `tooth:${fdi}`,
@@ -1485,13 +1582,26 @@ function handleCanvasMouseDown(e) {
       'success'
     );
 
-    const nextIdx = AVAIL_SEGS.indexOf(seg) + 1;
-    if (nextIdx > 0 && nextIdx < AVAIL_SEGS.length) {
-      activeTool = { kind: 'avail', arch, seg: AVAIL_SEGS[nextIdx], viewId: view.id, p1: null };
+    // 남은 미계측 분절 탐색 (현재 분절 이후 우선, 없으면 처음부터)
+    const availBucket = m.availableSpace[arch] || {};
+    const curIdx = AVAIL_SEGS.indexOf(seg);
+    let nextSeg = null;
+    for (let i = curIdx + 1; i < AVAIL_SEGS.length; i++) {
+      if (!isAvailSegDone(availBucket[AVAIL_SEGS[i]])) {
+        nextSeg = AVAIL_SEGS[i];
+        break;
+      }
+    }
+    if (!nextSeg) {
+      nextSeg = AVAIL_SEGS.find((s) => !isAvailSegDone(availBucket[s])) || null;
+    }
+
+    if (nextSeg) {
+      activeTool = { kind: 'avail', arch, seg: nextSeg, viewId: view.id, p1: null };
       previewScreenPos = null;
       refreshMeasurementUI();
       requestRender();
-    } else {
+    } else if (!tryAutoTransitionToArch(arch, view.id)) {
       disarmTool();
     }
     return;
@@ -1523,6 +1633,32 @@ function handleCanvasMouseDown(e) {
         : `${arch === 'upper' ? '상악' : '하악'} ${field} 좌표 저장 완료 (미보정)`,
       'success'
     );
+
+    const archObj = m.arch[arch] || {};
+    if (field === 'width33') {
+      if (!isArchFieldDone(archObj, 'width66')) {
+        armTool({ kind: 'arch', arch, field: 'width66', viewId: view.id, p1: null });
+        return;
+      }
+      if (!isArchFieldDone(archObj, 'depth')) {
+        armTool({ kind: 'arch_depth', arch, field: 'depth', viewId: view.id, p1: null, p2: null });
+        return;
+      }
+      disarmTool();
+      showToast('악궁 계측 완료! 악궁 형태 확인 후 하단 [다음 뷰로 이동] 버튼을 클릭하세요.', 'success');
+      return;
+    }
+
+    if (field === 'width66') {
+      if (!isArchFieldDone(archObj, 'depth')) {
+        armTool({ kind: 'arch_depth', arch, field: 'depth', viewId: view.id, p1: null, p2: null });
+        return;
+      }
+      disarmTool();
+      showToast('악궁 계측 완료! 악궁 형태 확인 후 하단 [다음 뷰로 이동] 버튼을 클릭하세요.', 'success');
+      return;
+    }
+
     disarmTool();
     return;
   }
@@ -2035,10 +2171,13 @@ function renderPanoramaReferenceBody() {
   return `<div class="notice-box">참고용 파노라마 영상 뷰입니다. 혼합치열 방사선 비례 계측은 사용하지 않으며, 1단계에서 자르기·익명화 및 영상 확인 용도로 활용할 수 있습니다.</div>`;
 }
 
-function renderNextViewFooter(viewId) {
+function renderNextViewFooter(viewId, m) {
   const state = getState();
   const order = getViewOrder();
   const idx = order.indexOf(viewId);
+  const ready = isViewReadyForNext(viewId, m);
+  const nextHighlightCls = ready ? 'btn-primary btn-next-highlight' : 'btn-secondary';
+  const step3HighlightCls = ready ? 'btn-primary btn-next-highlight' : 'btn-primary';
 
   if (viewId === VIEW_IDS.LOWER_COS) {
     const hasPano = Boolean(state.views?.[VIEW_IDS.PANORAMA]);
@@ -2046,13 +2185,13 @@ function renderNextViewFooter(viewId) {
       return `
         <div class="next-view-footer button-row">
           <button type="button" class="btn btn-secondary btn-flex" data-jump-view="${VIEW_IDS.PANORAMA}">파노라마 (참고)</button>
-          <button type="button" class="btn btn-primary btn-flex" data-goto-step3="true">3단계 분석·리포트로 이동 →</button>
+          <button type="button" class="btn ${step3HighlightCls} btn-flex" data-goto-step3="true" data-next-view-btn>3단계 분석·리포트로 이동 →</button>
         </div>
       `;
     }
     return `
       <div class="next-view-footer">
-        <button type="button" class="btn btn-primary btn-full" data-goto-step3="true">3단계 분석·리포트로 이동 →</button>
+        <button type="button" class="btn ${step3HighlightCls} btn-full" data-goto-step3="true" data-next-view-btn>3단계 분석·리포트로 이동 →</button>
       </div>
     `;
   }
@@ -2069,7 +2208,7 @@ function renderNextViewFooter(viewId) {
   if (!nextViewId) {
     return `
       <div class="next-view-footer">
-        <button type="button" class="btn btn-primary btn-full" data-goto-step3="true">3단계 분석·리포트로 이동 →</button>
+        <button type="button" class="btn ${step3HighlightCls} btn-full" data-goto-step3="true" data-next-view-btn>3단계 분석·리포트로 이동 →</button>
       </div>
     `;
   }
@@ -2077,7 +2216,7 @@ function renderNextViewFooter(viewId) {
   const nextLabel = state.views[nextViewId]?.label || nextViewId;
   return `
     <div class="next-view-footer">
-      <button type="button" class="btn btn-secondary btn-full" data-jump-view="${escapeHtml(nextViewId)}">다음 뷰로 이동: ${escapeHtml(nextLabel)} →</button>
+      <button type="button" class="btn ${nextHighlightCls} btn-full" data-jump-view="${escapeHtml(nextViewId)}" data-next-view-btn>다음 뷰로 이동: ${escapeHtml(nextLabel)} →</button>
     </div>
   `;
 }
@@ -2095,7 +2234,7 @@ function renderViewAccordionBody(viewId, m) {
   } else if (viewId === VIEW_IDS.PANORAMA) {
     contentHtml = renderPanoramaReferenceBody();
   }
-  return `${contentHtml}${renderNextViewFooter(viewId)}`;
+  return `${contentHtml}${renderNextViewFooter(viewId, m)}`;
 }
 
 /* ==========================================================================
@@ -2279,7 +2418,8 @@ function bindMeasurementUIEvents(mount) {
           p1: null,
           p2: null,
           widthMm: null,
-          status: nextStatus
+          status: nextStatus,
+          autoMixedDefault: false
         };
       }
       if (selectedHandle && selectedHandle.itemId === `tooth:${fdi}`) {
@@ -2451,6 +2591,12 @@ export function initMeasurement() {
   const state = getState();
   ensureMeasurementBuckets();
 
+  const initialDentition = state.student?.dentitionType || 'permanent';
+  if (initialDentition === 'mixed') {
+    syncMixedDentitionDefaults(null, 'mixed');
+  }
+  lastDentitionType = initialDentition;
+
   state.hooks.renderMeasurements = renderMeasurementsOnCanvas;
   state.hooks.refreshMeasurement = refreshMeasurementUI;
 
@@ -2482,8 +2628,17 @@ export function initMeasurement() {
   });
 
   state.hooks.onDataChange.push(() => {
-    if (state.activeStep === 2 && state.student?.dentitionType !== lastDentitionType) {
-      refreshMeasurementUI();
+    const curDentition = state.student?.dentitionType || 'permanent';
+    if (curDentition !== lastDentitionType) {
+      const prevDentition = lastDentitionType;
+      lastDentitionType = curDentition;
+      const changed = syncMixedDentitionDefaults(prevDentition, curDentition);
+      if (changed) {
+        requestRender();
+      }
+      if (state.activeStep === 2) {
+        refreshMeasurementUI();
+      }
     }
   });
 

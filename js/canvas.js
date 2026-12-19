@@ -287,8 +287,8 @@ export function renderCanvas() {
     renderMillimeterGrid(view);
   }
 
-  // 3. 대칭 가이드 오버레이 (교합면 뷰: 정중 수직선 + 드래그 가능한 노란 수평 비교선)
-  if (view.isOcclusal && state.layers.symmetryGuide) {
+  // 3. 대칭 가이드 오버레이 (1단계 전용, 관리모드 제외: 정중 수직선 + 드래그 가능한 노란 수평 비교선)
+  if (view.isOcclusal && state.layers.symmetryGuide && state.activeStep === 1 && !state.isAdminMode) {
     renderSymmetryGuides(view, state);
   }
 
