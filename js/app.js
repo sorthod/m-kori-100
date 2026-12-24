@@ -133,6 +133,16 @@ function initGlobalState() {
       measArch: true,
       measOcclusion: true
     },
+    samples: {
+      baseUrl: 'https://sorthod.github.io/cases-kori-100/',
+      autoAssign: false,
+      allowUrlAutoLoad: true,
+      cases: [],
+      activeCaseId: '',
+      activeCaseName: '',
+      trayOpen: false,
+      placedByUrl: {} // { [fullUrl]: viewId }
+    },
     views: {},
     measurements: {
       teeth: {},
@@ -869,22 +879,26 @@ export function updateHud() {
   const scaleEl = document.getElementById('hud-scale-info');
 
   if (modeBadge && hintEl) {
+    let modeText = '탐색 모드';
     if (state.interactionMode === 'crop') {
-      modeBadge.textContent = '전처리: 영역 자르기';
+      modeText = '전처리: 영역 자르기';
       hintEl.textContent = '좌클릭 드래그: 자르기 영역 지정·이동·크기 조절 (원본 0° 기준) · 휠/우클릭: 확대·이동 · Esc 취소';
     } else if (state.interactionMode === 'mask') {
-      modeBadge.textContent = '전처리: 검은 박스 가리기';
+      modeText = '전처리: 검은 박스 가리기';
       hintEl.textContent = '좌클릭 드래그: 가리기 박스 추가 · 박스 더블클릭: 개별 삭제 · 휠/우클릭: 확대·이동 · Esc 취소';
     } else if (state.interactionMode === 'calibrate') {
-      modeBadge.textContent = '캘리브레이션 지정';
+      modeText = '캘리브레이션 지정';
       hintEl.textContent = '기준 자 눈금 위 2점을 클릭하세요 · 점 드래그/방향키 수정 · Alt+클릭/Delete/더블클릭 초기화 · Esc 취소';
     } else if (state.interactionMode === 'midline') {
-      modeBadge.textContent = '정중선 지정';
+      modeText = '정중선 지정';
       hintEl.textContent = '정중구개봉선(정중시상선) 위 2점을 클릭하면 자동 수직 정렬됩니다 · Esc 취소';
     } else {
-      modeBadge.textContent = '탐색 모드';
+      modeText = '탐색 모드';
       hintEl.textContent = '휠: 커서 중심 확대/축소 · 우클릭 또는 Space+드래그: 이동 · 노란선 드래그: 수평 비교';
     }
+
+    const casePrefix = state.samples?.activeCaseName ? `[${state.samples.activeCaseName}] ` : '';
+    modeBadge.textContent = `${casePrefix}${modeText}`;
   }
 
   if (scaleEl && view) {
@@ -913,6 +927,331 @@ export function showToast(message, type = 'info') {
       el.parentNode.removeChild(el);
     }
   }, 3200);
+}
+
+/* ==========================================================================
+   외부 저장소(cases-kori-100) 견본 케이스 로드 · 트레이 · 수동/자동 배치
+   ========================================================================== */
+function loadImageUrlIntoView(url, targetViewId, fileName, options = {}) {
+  return new Promise((resolve, reject) => {
+    const state = window.modelAppState;
+    const view = state.views[targetViewId];
+    if (!view) {
+      reject(new Error(`유효하지 않은 뷰 ID: ${targetViewId}`));
+      return;
+    }
+
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+
+    img.onload = () => {
+      const width = img.naturalWidth || img.width;
+      const height = img.naturalHeight || img.height;
+
+      applyVisualSourceToView(view, img, width, height, {
+        resetGeometry: Boolean(options.resetGeometry),
+        newFileName: fileName
+      });
+      fitImageToCanvas(view);
+
+      if (state.activeViewId === targetViewId) {
+        syncEmptyState();
+        syncToolbarUI();
+        syncCalibrationUI();
+        updateHud();
+        requestRender();
+      } else {
+        syncCalibrationUI();
+      }
+      updateViewTabDots();
+      resolve(view);
+    };
+
+    img.onerror = () => {
+      reject(new Error(`견본 이미지를 불러올 수 없습니다: ${fileName || url}`));
+    };
+
+    img.src = url;
+  });
+}
+
+function setSampleTrayOpen(open) {
+  const state = window.modelAppState;
+  state.samples.trayOpen = Boolean(open);
+
+  const trayEl = document.getElementById('sample-case-tray');
+  const toggleBtn = document.getElementById('btn-sample-tray-toggle');
+
+  if (trayEl) {
+    trayEl.classList.toggle('hidden', !state.samples.trayOpen);
+  }
+  if (toggleBtn) {
+    toggleBtn.classList.toggle('active', state.samples.trayOpen);
+  }
+
+  resizeCanvas();
+  requestRender();
+}
+
+function renderSampleTray() {
+  const state = window.modelAppState;
+  const caseObj = state.samples.cases.find((c) => c.id === state.samples.activeCaseId);
+  const titleEl = document.getElementById('sample-tray-case-name');
+  const itemsEl = document.getElementById('sample-tray-items');
+
+  if (!itemsEl) return;
+  itemsEl.innerHTML = '';
+
+  if (!caseObj || !caseObj.model || typeof caseObj.model !== 'object') {
+    if (titleEl) titleEl.textContent = '';
+    return;
+  }
+
+  if (titleEl) {
+    titleEl.textContent = caseObj.name || caseObj.id;
+  }
+
+  const baseUrl = state.samples.baseUrl.endsWith('/')
+    ? state.samples.baseUrl
+    : `${state.samples.baseUrl}/`;
+
+  Object.entries(caseObj.model).forEach(([, relPath], idx) => {
+    if (!relPath) return;
+    const cleanRel = String(relPath).replace(/^\/+/, '');
+    const fullUrl = `${baseUrl}${cleanRel}`;
+    const fileName = `${caseObj.id}_${cleanRel.split('/').pop()}`;
+    const placedViewId = state.samples.placedByUrl[fullUrl];
+    const placedView = placedViewId ? state.views[placedViewId] : null;
+
+    const card = document.createElement('div');
+    card.className = 'sample-thumb-card';
+    card.draggable = true;
+    card.setAttribute('role', 'button');
+    card.tabIndex = 0;
+    card.title = placedView
+      ? `${placedView.label}에 배치됨 (클릭 또는 드래그하여 현재 뷰에 다시 배치)`
+      : `사진 ${idx + 1} (클릭 또는 캔버스로 드래그하여 현재 뷰에 배치)`;
+
+    if (placedView) {
+      card.classList.add('placed');
+    }
+
+    const thumbImg = document.createElement('img');
+    thumbImg.className = 'sample-thumb-img';
+    thumbImg.crossOrigin = 'anonymous';
+    thumbImg.src = fullUrl;
+    thumbImg.alt = placedView ? placedView.label : `사진 ${idx + 1}`;
+
+    const labelEl = document.createElement('span');
+    labelEl.className = 'sample-thumb-label';
+    labelEl.textContent = placedView ? placedView.label : `사진 ${idx + 1}`;
+
+    card.appendChild(thumbImg);
+    card.appendChild(labelEl);
+
+    card.addEventListener('dragstart', (e) => {
+      if (!e.dataTransfer) return;
+      e.dataTransfer.setData(
+        'application/x-mkori-sample',
+        JSON.stringify({
+          caseId: caseObj.id,
+          url: fullUrl,
+          fileName
+        })
+      );
+      e.dataTransfer.effectAllowed = 'copy';
+    });
+
+    card.addEventListener('click', () => {
+      placeSampleImageIntoActiveView(fullUrl, fileName);
+    });
+
+    card.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        placeSampleImageIntoActiveView(fullUrl, fileName);
+      }
+    });
+
+    itemsEl.appendChild(card);
+  });
+}
+
+async function placeSampleImageIntoActiveView(url, fileName) {
+  const state = window.modelAppState;
+  const view = getActiveView();
+  if (!view || !url) return;
+
+  let resetGeometry = false;
+  if (hasViewCalibrationOrMeasurements(view.id)) {
+    const ok = window.confirm(
+      '현재 뷰의 기존 캘리브레이션·계측 데이터가 초기화됩니다. 새 견본 사진을 배치할까요?'
+    );
+    if (!ok) return;
+    resetGeometry = true;
+  }
+
+  try {
+    await loadImageUrlIntoView(url, view.id, fileName, { resetGeometry });
+    state.samples.placedByUrl[url] = view.id;
+    renderSampleTray();
+    showToast(`[${view.label}]에 견본 사진을 배치했습니다.`, 'success');
+  } catch (err) {
+    showToast(err.message || '견본 사진 배치에 실패했습니다.', 'warn');
+  }
+}
+
+async function autoAssignSampleCase(caseObj) {
+  const state = window.modelAppState;
+  if (!caseObj || !caseObj.model || typeof caseObj.model !== 'object') return;
+
+  const entries = Object.entries(caseObj.model).filter(
+    ([viewId, relPath]) => Boolean(state.views[viewId] && relPath)
+  );
+  if (entries.length === 0) {
+    showToast('일괄 배치할 수 있는 견본 뷰가 없습니다.', 'warn');
+    return;
+  }
+
+  const hasAnyExistingData = entries.some(([viewId]) => hasViewCalibrationOrMeasurements(viewId));
+  if (hasAnyExistingData) {
+    const ok = window.confirm(
+      '기존 캘리브레이션·계측 데이터가 초기화됩니다. 선택한 견본 케이스를 모든 뷰에 일괄 배치할까요?'
+    );
+    if (!ok) return;
+  }
+
+  const baseUrl = state.samples.baseUrl.endsWith('/')
+    ? state.samples.baseUrl
+    : `${state.samples.baseUrl}/`;
+
+  let loadedCount = 0;
+  await Promise.all(
+    entries.map(async ([viewId, relPath]) => {
+      const cleanRel = String(relPath).replace(/^\/+/, '');
+      const fullUrl = `${baseUrl}${cleanRel}`;
+      const fileName = `${caseObj.id}_${cleanRel.split('/').pop()}`;
+      try {
+        await loadImageUrlIntoView(fullUrl, viewId, fileName, { resetGeometry: true });
+        state.samples.placedByUrl[fullUrl] = viewId;
+        loadedCount += 1;
+      } catch (err) {
+        console.warn(`[m-kori-100] 견본 자동 배치 실패 (${viewId}):`, err);
+      }
+    })
+  );
+
+  renderSampleTray();
+  updateHud();
+  if (loadedCount > 0) {
+    showToast(`[${caseObj.name || caseObj.id}] ${loadedCount}개 뷰를 일괄 배치했습니다.`, 'success');
+  } else {
+    showToast('견본 이미지를 불러오지 못했습니다.', 'warn');
+  }
+}
+
+async function selectSampleCase(caseId, options = {}) {
+  const state = window.modelAppState;
+  const toolbarSelect = document.getElementById('sample-case-select');
+  const emptySelect = document.getElementById('empty-sample-select');
+  const emptyLoadBtn = document.getElementById('btn-empty-sample-load');
+  const trayToggleBtn = document.getElementById('btn-sample-tray-toggle');
+  const autoAssignBtn = document.getElementById('btn-sample-auto-assign');
+
+  const caseObj = state.samples.cases.find((c) => c.id === caseId) || null;
+
+  state.samples.activeCaseId = caseObj ? caseObj.id : '';
+  state.samples.activeCaseName = caseObj ? (caseObj.name || caseObj.id) : '';
+  state.samples.placedByUrl = {};
+
+  if (toolbarSelect) toolbarSelect.value = state.samples.activeCaseId;
+  if (emptySelect) emptySelect.value = state.samples.activeCaseId;
+  if (emptyLoadBtn) emptyLoadBtn.disabled = !state.samples.activeCaseId;
+
+  if (!caseObj) {
+    if (trayToggleBtn) trayToggleBtn.classList.add('hidden');
+    if (autoAssignBtn) autoAssignBtn.classList.add('hidden');
+    renderSampleTray();
+    setSampleTrayOpen(false);
+    updateHud();
+    return;
+  }
+
+  if (trayToggleBtn) trayToggleBtn.classList.remove('hidden');
+  if (autoAssignBtn) {
+    autoAssignBtn.classList.toggle('hidden', !state.samples.autoAssign);
+  }
+
+  renderSampleTray();
+  updateHud();
+
+  if (state.samples.autoAssign && options.runAutoAssign !== false) {
+    await autoAssignSampleCase(caseObj);
+    setSampleTrayOpen(false);
+  } else {
+    setSampleTrayOpen(true);
+  }
+}
+
+async function loadSampleCasesManifest() {
+  const state = window.modelAppState;
+  const rawBaseUrl = state.config?.project?.casesBaseUrl || state.samples.baseUrl;
+  const baseUrl = rawBaseUrl.endsWith('/') ? rawBaseUrl : `${rawBaseUrl}/`;
+  state.samples.baseUrl = baseUrl;
+
+  const toolbarSelect = document.getElementById('sample-case-select');
+  const emptySelect = document.getElementById('empty-sample-select');
+  const emptySampleBox = document.getElementById('empty-sample-box');
+  const emptyLoadBtn = document.getElementById('btn-empty-sample-load');
+
+  try {
+    const res = await fetch(`${baseUrl}cases.json`, { cache: 'no-store' });
+    if (!res.ok) {
+      throw new Error(`HTTP ${res.status}`);
+    }
+    const data = await res.json();
+
+    state.samples.autoAssign = Boolean(data.autoAssign);
+    state.samples.allowUrlAutoLoad = data.allowUrlAutoLoad !== false;
+
+    const rawCases = Array.isArray(data.cases) ? data.cases : [];
+    const filtered = rawCases.filter(
+      (c) => c && Array.isArray(c.apps) && c.apps.includes('m-kori') && c.model && typeof c.model === 'object'
+    );
+    state.samples.cases = filtered;
+
+    const populateSelect = (selectEl, placeholderText) => {
+      if (!selectEl) return;
+      selectEl.innerHTML = '';
+      const defOpt = document.createElement('option');
+      defOpt.value = '';
+      defOpt.textContent = placeholderText;
+      selectEl.appendChild(defOpt);
+
+      filtered.forEach((c) => {
+        const opt = document.createElement('option');
+        opt.value = c.id;
+        opt.textContent = c.name || c.id;
+        selectEl.appendChild(opt);
+      });
+    };
+
+    populateSelect(toolbarSelect, '견본 케이스...');
+    populateSelect(emptySelect, '견본 케이스 선택...');
+
+    if (filtered.length > 0) {
+      if (toolbarSelect) toolbarSelect.disabled = false;
+      if (emptySampleBox) emptySampleBox.classList.remove('hidden');
+      if (emptyLoadBtn) emptyLoadBtn.disabled = true;
+    } else {
+      if (toolbarSelect) toolbarSelect.disabled = true;
+      if (emptySampleBox) emptySampleBox.classList.add('hidden');
+    }
+  } catch (err) {
+    console.warn('[m-kori-100] 외부 견본 케이스 목록(cases.json) 로드 실패:', err);
+    if (toolbarSelect) toolbarSelect.disabled = true;
+    if (emptySampleBox) emptySampleBox.classList.add('hidden');
+  }
 }
 
 /* ==========================================================================
@@ -1296,7 +1635,40 @@ function bindHeaderAndToolbarEvents() {
     }
   });
 
-  // 캔버스 영역 드래그 앤 드롭 지원 (단일 / 다중)
+  // 견본 케이스 선택 및 트레이 컨트롤 이벤트
+  document.getElementById('sample-case-select')?.addEventListener('change', (e) => {
+    selectSampleCase(e.target.value);
+  });
+
+  const emptySampleSelect = document.getElementById('empty-sample-select');
+  const emptySampleLoadBtn = document.getElementById('btn-empty-sample-load');
+  emptySampleSelect?.addEventListener('change', (e) => {
+    if (emptySampleLoadBtn) {
+      emptySampleLoadBtn.disabled = !e.target.value;
+    }
+  });
+  emptySampleLoadBtn?.addEventListener('click', () => {
+    if (emptySampleSelect && emptySampleSelect.value) {
+      selectSampleCase(emptySampleSelect.value);
+    }
+  });
+
+  document.getElementById('btn-sample-tray-toggle')?.addEventListener('click', () => {
+    setSampleTrayOpen(!state.samples.trayOpen);
+  });
+
+  document.getElementById('btn-sample-tray-close')?.addEventListener('click', () => {
+    setSampleTrayOpen(false);
+  });
+
+  document.getElementById('btn-sample-auto-assign')?.addEventListener('click', () => {
+    const caseObj = state.samples.cases.find((c) => c.id === state.samples.activeCaseId);
+    if (caseObj) {
+      autoAssignSampleCase(caseObj);
+    }
+  });
+
+  // 캔버스 영역 드래그 앤 드롭 지원 (견본 트레이 드롭 + 로컬 파일 단일/다중)
   const stage = document.getElementById('canvas-stage');
   if (stage) {
     stage.addEventListener('dragover', (e) => {
@@ -1309,6 +1681,20 @@ function bindHeaderAndToolbarEvents() {
     stage.addEventListener('drop', async (e) => {
       e.preventDefault();
       stage.classList.remove('drag-over');
+
+      const samplePayload = e.dataTransfer?.getData('application/x-mkori-sample');
+      if (samplePayload) {
+        try {
+          const data = JSON.parse(samplePayload);
+          if (data && data.url) {
+            await placeSampleImageIntoActiveView(data.url, data.fileName || 'sample.jpg');
+          }
+        } catch (err) {
+          console.error('[m-kori-100] 견본 드롭 데이터 파싱 실패:', err);
+        }
+        return;
+      }
+
       const files = e.dataTransfer && e.dataTransfer.files;
       if (!files || files.length === 0) return;
 
@@ -1425,6 +1811,15 @@ async function bootstrap() {
   syncStepAndAdminUI();
   setActiveView(state.activeViewId);
   renderCanvas();
+
+  // 외부 견본 케이스 목록 로드 및 URL 파라미터(?case=) 자동 활성화
+  await loadSampleCasesManifest();
+  if (state.samples.allowUrlAutoLoad) {
+    const paramCaseId = new URLSearchParams(window.location.search).get('case');
+    if (paramCaseId && state.samples.cases.some((c) => c.id === paramCaseId)) {
+      await selectSampleCase(paramCaseId);
+    }
+  }
 
   // 이전 임시 저장 내역 복원 확인
   promptRestoreAutoDraft();

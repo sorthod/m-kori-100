@@ -4,8 +4,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="robots" content="noindex, nofollow">
-  <title>m-kori-100 | 2D 교정 진단모형 분석</title>
-  <link rel="stylesheet" href="./css/style.css?v=7">
+  <title>모형분석 실습</title>
+  <link rel="stylesheet" href="./css/style.css?v=8">
 </head>
 <body>
   <div id="app-shell">
@@ -133,6 +133,25 @@
               <span class="layer-dot layer-dot-occlusion" aria-hidden="true"></span>교합·COS
             </button>
           </div>
+
+          <div class="toolbar-divider"></div>
+
+          <div class="toolbar-group toolbar-sample-group" id="toolbar-sample-group">
+            <select id="sample-case-select" class="toolbar-select" aria-label="견본 케이스 선택" disabled>
+              <option value="">견본 케이스...</option>
+            </select>
+            <button type="button" id="btn-sample-tray-toggle" class="btn btn-toolbar hidden" title="견본 이미지 트레이 열기/닫기">견본 사진</button>
+            <button type="button" id="btn-sample-auto-assign" class="btn btn-toolbar btn-primary hidden" title="선택한 케이스의 모든 뷰를 한 번에 자동 배치">일괄 배치</button>
+          </div>
+        </div>
+
+        <div id="sample-case-tray" class="sample-tray hidden" aria-label="견본 케이스 이미지 목록">
+          <div class="sample-tray-header">
+            <span id="sample-tray-case-name" class="sample-tray-title">Case 1</span>
+            <span class="sample-tray-hint">사진을 클릭하거나 아래 캔버스로 끌어놓아 현재 뷰에 배치하세요 (성별·치열은 상단에서 직접 선택)</span>
+            <button type="button" id="btn-sample-tray-close" class="btn btn-mini btn-ghost" title="트레이 닫기">닫기</button>
+          </div>
+          <div id="sample-tray-items" class="sample-tray-items"></div>
         </div>
 
         <!-- 중앙 HTML5 Canvas 영역 -->
@@ -152,6 +171,16 @@
               <p class="empty-desc">모형 이미지 파일(단일 또는 다중)을 이 영역에 드래그 앤 드롭하거나,<br>아래 버튼으로 선택하세요. (다중 선택 시 파일명 키워드 자동 매칭)</p>
               <button type="button" id="btn-empty-load" class="btn btn-primary">이미지 파일 선택</button>
               <input type="file" id="input-file-picker" accept="image/*" multiple hidden>
+
+              <div id="empty-sample-box" class="empty-sample-box hidden">
+                <div class="empty-sample-divider"><span>또는 견본 케이스 불러오기</span></div>
+                <div class="empty-sample-row">
+                  <select id="empty-sample-select" class="field-select" aria-label="빈 화면 견본 케이스 선택">
+                    <option value="">견본 케이스 선택...</option>
+                  </select>
+                  <button type="button" id="btn-empty-sample-load" class="btn btn-secondary" disabled>열기</button>
+                </div>
+              </div>
             </div>
           </div>
 
@@ -368,6 +397,6 @@
   <!-- 인쇄 전용 워크시트 컨테이너 (화면에서는 숨김, @media print에서만 출력) -->
   <section id="print-worksheet-root" aria-hidden="true"></section>
 
-  <script type="module" src="./js/app.js?v=7"></script>
+  <script type="module" src="./js/app.js?v=8"></script>
 </body>
 </html>
