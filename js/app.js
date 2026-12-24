@@ -1822,7 +1822,7 @@ async function bootstrap() {
   }
 
   // 이전 임시 저장 내역 복원 확인
-  promptRestoreAutoDraft();
+//  promptRestoreAutoDraft();
 }
 
 document.addEventListener('DOMContentLoaded', bootstrap);
