@@ -5,7 +5,7 @@ import {
   projectPointToLine,
   getViewIdForTooth,
   decodeBase64ToOriginalCanvas
-} from './utils.js?v=7';
+} from './utils.js?v=8';
 
 import {
   initCanvas,
@@ -15,18 +15,18 @@ import {
   zoomByFactor,
   rebuildViewOffscreenBuffer,
   resizeCanvas
-} from './canvas.js?v=7';
+} from './canvas.js?v=8';
 
 import {
   initCalibration,
   syncCalibrationUI,
   setInteractionMode
-} from './calibration.js?v=7';
+} from './calibration.js?v=8';
 
 import {
   initAnalysis,
   refreshAnalysisUI
-} from './analysis.js?v=7';
+} from './analysis.js?v=8';
 
 import {
   initGrading,
@@ -36,7 +36,7 @@ import {
   promptRestoreAutoDraft,
   exportModelEduFile,
   importModelEduFile
-} from './grading.js?v=7';
+} from './grading.js?v=8';
 
 const FALLBACK_VIEWS = [
   { id: VIEW_IDS.UPPER_OCCLUSAL, label: '상악 교합면' },
@@ -674,7 +674,7 @@ export function replaceViewImageFromDataUrl(view, dataUrl, options = {}) {
 
 async function loadConfig() {
   try {
-    const res = await fetch('./data/model_config.json?v=7', { cache: 'no-store' });
+    const res = await fetch('./data/model_config.json?v=8', { cache: 'no-store' });
     if (!res.ok) {
       throw new Error(`HTTP ${res.status}`);
     }
@@ -1796,7 +1796,7 @@ async function bootstrap() {
 
   // Phase 2 계측 모듈 동적 연결
   try {
-    const measMod = await import('./measurement.js?v=7');
+    const measMod = await import('./measurement.js?v=8');
     if (typeof measMod.initMeasurement === 'function') {
       measMod.initMeasurement();
     }

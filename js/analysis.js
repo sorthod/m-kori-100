@@ -10,9 +10,9 @@ import {
   sanitizeFilenamePart,
   getViewIdForTooth,
   downloadCanvasPng
-} from './utils.js?v=7';
+} from './utils.js?v=8';
 
-import { getState, showToast } from './app.js?v=7';
+import { getState, showToast } from './app.js?v=8';
 
 const UPPER_66_FDI = ['16', '15', '14', '13', '12', '11', '21', '22', '23', '24', '25', '26'];
 const LOWER_66_FDI = ['46', '45', '44', '43', '42', '41', '31', '32', '33', '34', '35', '36'];

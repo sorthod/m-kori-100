@@ -5,7 +5,7 @@ import {
   pointToSegmentDist,
   sanitizeFilenamePart,
   downloadCanvasPng
-} from './utils.js?v=7';
+} from './utils.js?v=8';
 
 import {
   getState,
@@ -19,7 +19,7 @@ import {
   replaceViewImageFromCanvas,
   recalculateMeasurementsForView,
   notifyDataChanged
-} from './app.js?v=7';
+} from './app.js?v=8';
 
 import {
   getCanvasElement,
@@ -33,7 +33,7 @@ import {
   alignedToScreen,
   screenToAligned,
   requestRender
-} from './canvas.js?v=7';
+} from './canvas.js?v=8';
 
 const HIT_RADIUS_PX = 10;
 const SEGMENT_HIT_PX = 7;

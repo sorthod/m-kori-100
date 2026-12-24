@@ -12,7 +12,7 @@ import {
   downloadBlob,
   downloadJson,
   downloadCanvasPng
-} from './utils.js?v=7';
+} from './utils.js?v=8';
 
 import {
   getState,
@@ -27,21 +27,21 @@ import {
   replaceViewImageFromCanvas,
   clearViewImage,
   restoreViewImageFromBase64
-} from './app.js?v=7';
+} from './app.js?v=8';
 
 import {
   getCanvasElement,
   renderCanvas,
   requestRender,
   fitImageToCanvas
-} from './canvas.js?v=7';
-import { syncCalibrationUI } from './calibration.js?v=7';
+} from './canvas.js?v=8';
+import { syncCalibrationUI } from './calibration.js?v=8';
 import {
   computeAllAnalysis,
   getAnalysisSummary,
   getToothWidthMm,
   refreshAnalysisUI
-} from './analysis.js?v=7';
+} from './analysis.js?v=8';
 
 const AUTOSAVE_KEY = 'm_kori_100_autosave';
 let autosaveTimer = null;

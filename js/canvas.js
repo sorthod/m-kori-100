@@ -1,5 +1,5 @@
-import { VIEW_IDS, isNum, getViewIdForTooth } from './utils.js?v=7';
-import { getState, getActiveView, syncToolbarUI } from './app.js?v=7';
+import { VIEW_IDS, isNum, getViewIdForTooth } from './utils.js?v=8';
+import { getState, getActiveView, syncToolbarUI } from './app.js?v=8';
 
 let canvasEl = null;
 let stageEl = null;
